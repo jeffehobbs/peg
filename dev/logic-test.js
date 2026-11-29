@@ -78,6 +78,29 @@ console.log('\nPEG RUSH - logic test\n');
   check('initial balls = 10', e.ballsLeft === 10, 'got ' + e.ballsLeft);
 })();
 
+// ---- 1b. each level gets a distinct layout arrangement ----
+(function () {
+  var e = new E({ seed: 42, gravity: 0, basketSpeed: 0 });
+  var type1 = e.layoutType;
+  var pos1 = e.pegs.map(function (p) { return p.x.toFixed(1) + ',' + p.y.toFixed(1); }).join('|');
+  e.nextLevel();
+  var type2 = e.layoutType;
+  var pos2 = e.pegs.map(function (p) { return p.x.toFixed(1) + ',' + p.y.toFixed(1); }).join('|');
+  check('level 2 gets a different layout than level 1', type1 !== type2 || pos1 !== pos2,
+    'type1 ' + type1 + ' type2 ' + type2);
+  var known = ['grid', 'hex', 'arc', 'diagonal', 'wave', 'diamond', 'triangle'];
+  check('layout type is a known arrangement', known.indexOf(type2) !== -1, 'got ' + type2);
+
+  // across 14 levels, all seven arrangement types should occur (deterministic).
+  var e2 = new E({ seed: 12345, gravity: 0, basketSpeed: 0 });
+  var seen = {};
+  var i;
+  for (i = 0; i < 14; i++) { seen[e2.layoutType] = true; e2.nextLevel(); }
+  var missing = known.filter(function (t) { return !seen[t]; });
+  check('all seven arrangement types appear across levels', missing.length === 0,
+    'missing ' + missing.join(', '));
+})();
+
 // ---- 2. aimed shot removes the targeted orange peg ----
 (function () {
   var e = new E({ seed: 7, gravity: 0, basketSpeed: 0 });

@@ -6,9 +6,9 @@ Open `index.html` (or serve this folder) and play. The only network request is t
 
 **Play:** drag on the board to aim, release to fire. The ball launches from the launcher at the top-middle of the board, bounces off the bumpers, and clears the pegs it hits. Clear all **25 orange pegs** (out of 100) to finish the level. The basket slides left↔right at the bottom — catch the ball in it to save it, earn +500, and refund a ball. Chain orange hits for a combo multiplier (up to 10x). 10 balls per level; catching the ball grants +1 bonus ball.
 
-Every level deals a **new arrangement of the 100 pegs** — random spacing, offset and per-peg jitter, kept clear of the side bumpers. The ball stays in play for the whole shot: it disappears only when it falls past the bottom of the playing area, or when the basket catches it.
+Every level deals a **new arrangement of the 100 pegs** — a distinct layout type picked per level: **grid**, **hexagonal** (honeycomb), **arc**, **diagonal**, **wave**, **diamond** and **triangle** (with peak widths capped so the field stays inside the side bumpers), each with random spacing, offset and per-peg jitter. The ball stays in play for the whole shot: it disappears only when it falls past the bottom of the playing area, or when the basket catches it.
 
-**Test:** `node dev/logic-test.js` runs the engine headless in Node. It checks board generation (exactly 100 pegs, 25 orange, no overlaps, all inside the board), an aimed shot removing a target orange peg, a shot under real gravity ending cleanly, the basket catch path (+1 ball refund), full orange clear → level complete, and game over when balls run out. 18 checks, exits non-zero on any failure.
+**Test:** `node dev/logic-test.js` runs the engine headless in Node. It checks board generation (exactly 100 pegs, 25 orange, no overlaps, all inside the board), an aimed shot removing a target orange peg, a shot under real gravity ending cleanly, the basket catch path (+1 ball refund), full orange clear → level complete, and game over when balls run out. 21 checks, exits non-zero on any failure.
 
 **Files:**
 

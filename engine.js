@@ -30,9 +30,104 @@
   var BASE_BALL_COUNT = 10;
   var MAX_BALL_COUNT = 12;
   var ORANGE_COUNT = 25;
-  var COLS = 10, ROWS = 10;
   var MIN_SPEED = 430, MAX_SPEED = 1350;
   var COMBO_CAP = 10;
+  var LAYOUT_NAMES = ['grid', 'hex', 'arc', 'diagonal', 'wave', 'diamond', 'triangle'];
+
+  // Smooth per-row peg counts for the shape layouts (diamond / triangle).
+  // Peak width <= 13 so the field stays inside the 52..428 x band.
+  function rowWidths(total, n, shape) {
+    var weights = [];
+    var sum = 0;
+    var i, w;
+    for (i = 0; i < n; i++) {
+      if (shape === 'triangle') {
+        w = 4 + 9 * (i + 1) / n;           // widening downward
+      } else {
+        var d = Math.abs(i - (n - 1) / 2) / ((n - 1) / 2);   // 0 at center, 1 at edge
+        w = 13 - 9 * Math.pow(d, 0.8);                        // peak 13, base 4
+      }
+      weights.push(w);
+      sum += w;
+    }
+    var widths = weights.map(function (w2) { return Math.round(w2 / sum * total); });
+    var residual = total - widths.reduce(function (a, b) { return a + b; }, 0);
+    var order = weights.map(function (w2, i2) { return [w2, i2]; }).sort(function (a, b) { return b[0] - a[0]; });
+    var idx = 0;
+    while (residual !== 0 && idx < 400) {
+      var i2 = order[idx % order.length][1];
+      if (residual > 0 && widths[i2] < 13) { widths[i2] += 1; residual -= 1; }
+      else if (residual < 0 && widths[i2] > 4) { widths[i2] -= 1; residual += 1; }
+      idx++;
+      if (idx > 300) break;
+    }
+    // safety net: force peak width <= 13
+    for (i = 0; i < n; i++) if (widths[i] > 13) widths[i] = 13;
+    var s = widths.reduce(function (a, b) { return a + b; }, 0);
+    var diff = total - s;
+    var order2 = widths.map(function (w2, i2) { return [w2, i2]; }).sort(function (a, b) { return b[0] - a[0]; });
+    var k = 0;
+    while (diff !== 0 && k < 400) {
+      var i3 = order2[k % order2.length][1];
+      if (diff > 0) { if (widths[i3] < 13) { widths[i3] += 1; diff -= 1; } }
+      else { if (widths[i3] > 3) { widths[i3] -= 1; diff += 1; } }
+      k++;
+      if (k > 300) break;
+    }
+    return widths;
+  }
+
+  // Build one peg field by picking a random arrangement and returning
+  // { type, pegs: [{x, y}] } with exactly 100 pegs. The field stays clear of
+  // the side bumpers (x in [52, 428]) and inside the board (y in [150, 600]).
+  function buildLayout(rng) {
+    var type = LAYOUT_NAMES[Math.floor(rng() * LAYOUT_NAMES.length)];
+    var pegs = [];
+    var r, c, x, y;
+    if (type !== 'diamond' && type !== 'triangle') {
+      var SPX = 36 + rng() * 2;                 // column spacing 36..38
+      var SPY = 32 + rng() * 2;                // row spacing 32..34
+      if (type === 'hex') SPY = SPX * 0.866;   // hexagonal packing
+      var maxRow = (type === 'hex') ? (9 * SPX + SPX / 2) : (9 * SPX);
+      var x0 = 62 + rng() * Math.max(1, 418 - maxRow - 62);
+      var y0 = (type === 'wave') ? 175 + rng() * 30 : 150 + rng() * 45;
+      var off = (type === 'wave') ? 2 * Math.PI * rng() : 0;
+      var waveFreq = 2 * Math.PI / (4 + rng() * 3);   // dips per column
+      var waveAmp = 12 + rng() * 8;
+      var slope = type === 'diagonal' ? 4 + rng() * 4 : 0;
+      for (r = 0; r < 10; r++) {
+        for (c = 0; c < 10; c++) {
+          x = x0 + c * SPX + (type === 'hex' && r % 2 === 1 ? SPX / 2 : 0);
+          y = y0 + r * SPY;
+          if (type === 'wave') y += Math.sin(c * waveFreq + off) * waveAmp;
+          if (type === 'diagonal') y += c * slope;
+          if (type === 'arc') y += 0.0022 * Math.pow((c - 4.5) * SPX, 2);
+          pegs.push({
+            x: clamp(x + (rng() - 0.5) * 2, 52, 428),
+            y: clamp(y + (rng() - 0.5) * 2, 150, 600)
+          });
+        }
+      }
+    } else {
+      var widths = rowWidths(100, 10, type);
+      var maxW = Math.max.apply(null, widths);
+      var SPX2 = Math.min(38, 376 / Math.max(1, maxW - 1));
+      var SPY2 = 36 + rng() * 4;
+      var y0b = 150 + rng() * 80;
+      var cx = 240;
+      for (r = 0; r < 10; r++) {
+        var w = widths[r];
+        var rowX0 = cx - ((w - 1) * SPX2) / 2;
+        for (c = 0; c < w; c++) {
+          pegs.push({
+            x: clamp(rowX0 + c * SPX2 + (rng() - 0.5) * 2, 52, 428),
+            y: clamp(y0b + r * SPY2 + (rng() - 0.5) * 2, 150, 600)
+          });
+        }
+      }
+    }
+    return { type: type, pegs: pegs };
+  }
 
   function mulberry32(seed) {
     var a = seed >>> 0;
@@ -82,29 +177,23 @@
     var opts = this.opts;
     this.rng = mulberry32((opts.seed || 1) + this.level * 7919);
 
-    // Every level gets a new arrangement: random spacing, offset and per-peg
-    // jitter. The field is kept clear of the side bumpers and inside the board.
-    var SPX = 36 + this.rng() * 2;   // column spacing 36..38
-    var SPY = 32 + this.rng() * 4;   // row spacing 32..36
-    var fieldW = (COLS - 1) * SPX;
-    var fieldH = (ROWS - 1) * SPY;
-    var maxX0 = 418 - fieldW;        // right edge <= 418 (bumper clearance)
-    var x0 = 62 + this.rng() * Math.max(1, maxX0 - 62);
-    var y0 = 150 + this.rng() * 85;  // 150..235; bottom = y0 + fieldH <= 559
-
+    // Every level gets a distinct arrangement: a random layout type (grid,
+    // hexagonal, arc, diagonal, wave, diamond, triangle) built by the seeded
+    // generator. The field is kept clear of the side bumpers and inside the board.
+    var layout = buildLayout(this.rng);
+    this.layoutType = layout.type;
     this.pegs = [];
-    for (var r = 0; r < ROWS; r++) {
-      for (var c = 0; c < COLS; c++) {
-        this.pegs.push({
-          id: r * COLS + c,
-          x: clamp(x0 + c * SPX + (this.rng() - 0.5) * 5, 16, 464),
-          y: clamp(y0 + r * SPY + (this.rng() - 0.5) * 5, 150, 600),
-          r: PEG_R,
-          orange: false,
-          hit: false,
-          glint: this.rng() * Math.PI * 2
-        });
-      }
+    for (var i = 0; i < layout.pegs.length; i++) {
+      var p = layout.pegs[i];
+      this.pegs.push({
+        id: i,
+        x: p.x,
+        y: p.y,
+        r: PEG_R,
+        orange: false,
+        hit: false,
+        glint: this.rng() * Math.PI * 2
+      });
     }
     var order = this.pegs.slice();
     for (var i = order.length - 1; i > 0; i--) {

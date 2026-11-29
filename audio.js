@@ -1,0 +1,230 @@
+/*
+ * PEG RUSH - synthesized sound effects + music (Web Audio, no assets)
+ * UMD: browser global PEGAudio / Node module.
+ */
+(function (root, factory) {
+  if (typeof module !== 'undefined' && module.exports) module.exports = factory();
+  else root.PEGAudio = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  function note(n) {
+    // Note name like 'C4' / 'F#3' -> frequency (Hz)
+    var m = /^([A-G])(#|b)?(-?\d)$/.exec(n);
+    if (!m) return 440;
+    var base = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[m[1]];
+    if (m[2] === '#') base += 1;
+    else if (m[2] === 'b') base -= 1;
+    var oct = parseInt(m[3], 10);
+    var semis = base + (oct + 1) * 12; // MIDI note number (C4 = 60)
+    return 440 * Math.pow(2, (semis - 69) / 12);
+  }
+
+  var LEAD_PATTERN = [
+    'C5','E5','G5','E5','C5','G5','E5','C5',
+    'F5','A5','C6','A5','F5','C5','A5','E5',
+    'G5','B5','D6','B5','G5','D6','B5','G5',
+    'F5','A5','C6','A5','F5','C6','A5','F5'
+  ];
+  var BASS_PATTERN = [
+    'C3','C3','G3','G3','C3','C3','E3','E3',
+    'F3','F3','A3','A3','F3','F3','C3','C3',
+    'G3','G3','B3','B3','G3','G3','D3','D3',
+    'F3','F3','A3','A3','F3','F3','G3','G3'
+  ];
+
+  function PEGAudio() {
+    this.ctx = null;
+    this.master = null;
+    this.musicGain = null;
+    this.sfxGain = null;
+    this.musicOn = true;
+    this.sfxOn = true;
+    this._timer = null;
+    this._step = 0;
+    this._nextTime = 0;
+  }
+
+  PEGAudio.prototype.ensure = function () {
+    if (this.ctx) {
+      if (this.ctx.state === 'suspended') this.ctx.resume();
+      return true;
+    }
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return false;
+    this.ctx = new AC();
+    this.master = this.ctx.createGain();
+    this.master.gain.value = 0.9;
+    this.master.connect(this.ctx.destination);
+    this.musicGain = this.ctx.createGain();
+    this.musicGain.gain.value = 0.15;
+    this.musicGain.connect(this.master);
+    this.sfxGain = this.ctx.createGain();
+    this.sfxGain.gain.value = 0.5;
+    this.sfxGain.connect(this.master);
+    if (this.musicOn) this.startMusic();
+    return true;
+  };
+
+  PEGAudio.prototype.setMusic = function (on) {
+    this.musicOn = on;
+    if (on) this.startMusic();
+    else this.stopMusic();
+  };
+
+  PEGAudio.prototype.setSfx = function (on) { this.sfxOn = on; };
+
+  PEGAudio.prototype._tone = function (freq, dur, type, gain, dest, slideTo) {
+    var ctx = this.ctx;
+    var t = ctx.currentTime;
+    var osc = ctx.createOscillator();
+    var g = ctx.createGain();
+    osc.type = type || 'square';
+    osc.frequency.setValueAtTime(freq, t);
+    if (slideTo) osc.frequency.exponentialRampToValueAtTime(Math.max(30, slideTo), t + dur);
+    g.gain.setValueAtTime(gain, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    osc.connect(g);
+    g.connect(dest || this.sfxGain);
+    osc.start(t);
+    osc.stop(t + dur + 0.02);
+  };
+
+  PEGAudio.prototype._noise = function (dur, gain, filterFreq, slideTo) {
+    var ctx = this.ctx;
+    var t = ctx.currentTime;
+    var len = Math.max(1, Math.floor(ctx.sampleRate * dur));
+    var buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    var data = buf.getChannelData(0);
+    for (var i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+    var src = ctx.createBufferSource();
+    src.buffer = buf;
+    var filt = ctx.createBiquadFilter();
+    filt.type = 'lowpass';
+    filt.frequency.setValueAtTime(filterFreq || 1200, t);
+    if (slideTo) filt.frequency.exponentialRampToValueAtTime(Math.max(60, slideTo), t + dur);
+    var g = ctx.createGain();
+    g.gain.setValueAtTime(gain, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    src.connect(filt);
+    filt.connect(g);
+    g.connect(this.sfxGain);
+    src.start(t);
+  };
+
+  PEGAudio.prototype.play = function (name) {
+    if (!this.ctx || !this.sfxOn) return;
+    var i;
+    switch (name) {
+      case 'launch':
+        this._tone(240, 0.18, 'sawtooth', 0.16, null, 560);
+        this._noise(0.12, 0.12, 1800, 300);
+        break;
+      case 'peg':
+        this._tone(580 + Math.random() * 200, 0.08, 'triangle', 0.34);
+        break;
+      case 'orange':
+        this._tone(880, 0.09, 'triangle', 0.34);
+        this._tone(1320, 0.13, 'triangle', 0.28);
+        break;
+      case 'bumper':
+        this._tone(215, 0.12, 'square', 0.3, null, 110);
+        this._tone(105, 0.1, 'sine', 0.3);
+        break;
+      case 'wall':
+        this._tone(190, 0.035, 'sine', 0.12);
+        break;
+      case 'catch':
+        this._tone(640, 0.2, 'sine', 0.3, null, 280);
+        this._tone(1560, 0.07, 'triangle', 0.16);
+        break;
+      case 'miss':
+        this._tone(290, 0.45, 'sawtooth', 0.12, null, 92);
+        break;
+      case 'fever':
+        this._tone(784, 0.08, 'triangle', 0.3);
+        this._tone(1046, 0.08, 'triangle', 0.3);
+        this._tone(1318, 0.12, 'triangle', 0.3);
+        break;
+      case 'clear':
+        var seq = ['C5', 'E5', 'G5', 'C6', 'G5', 'C6'];
+        for (i = 0; i < seq.length; i++) {
+          (function (n, delay) {
+            setTimeout(function () { if (this.ctx) this._tone(note(n), 0.16, 'triangle', 0.32); }, delay);
+          }).call(this, seq[i], i * 105);
+        }
+        break;
+      case 'ultra':
+        var seq2 = ['C5', 'E5', 'G5', 'C6', 'E6', 'G6', 'C7'];
+        for (i = 0; i < seq2.length; i++) {
+          (function (n, delay) {
+            setTimeout(function () { if (this.ctx) this._tone(note(n), 0.18, 'triangle', 0.3); }, delay);
+          }).call(this, seq2[i], i * 90);
+        }
+        break;
+      case 'over':
+        var seq3 = ['E4', 'C4', 'A3', 'F3'];
+        for (i = 0; i < seq3.length; i++) {
+          (function (n, delay) {
+            setTimeout(function () { if (this.ctx) this._tone(note(n), 0.3, 'sawtooth', 0.2); }, delay);
+          }).call(this, seq3[i], i * 210);
+        }
+        break;
+      case 'click':
+        this._tone(990, 0.05, 'square', 0.14);
+        break;
+      default:
+        break;
+    }
+  };
+
+  PEGAudio.prototype.startMusic = function () {
+    if (!this.ctx || this._timer) return;
+    this._step = 0;
+    this._nextTime = this.ctx.currentTime + 0.12;
+    var self = this;
+    this._timer = setInterval(function () { self._schedule(); }, 90);
+  };
+
+  PEGAudio.prototype.stopMusic = function () {
+    if (this._timer) { clearInterval(this._timer); this._timer = null; }
+  };
+
+  PEGAudio.prototype._schedule = function () {
+    if (!this.ctx || !this.musicOn) return;
+    var stepDur = 60 / 140 / 4; // 16th at 140 BPM
+    while (this._nextTime < this.ctx.currentTime + 0.28) {
+      var i = this._step % 32;
+      var lead = LEAD_PATTERN[i];
+      var bass = BASS_PATTERN[i];
+      var ctx = this.ctx;
+      var t = this._nextTime;
+      // lead
+      var losc = ctx.createOscillator();
+      var lg = ctx.createGain();
+      losc.type = 'triangle';
+      losc.frequency.value = note(lead);
+      lg.gain.setValueAtTime(0.0001, t);
+      lg.gain.exponentialRampToValueAtTime(0.5, t + 0.015);
+      lg.gain.exponentialRampToValueAtTime(0.001, t + stepDur * 0.95);
+      losc.connect(lg); lg.connect(this.musicGain);
+      losc.start(t); losc.stop(t + stepDur);
+      // bass (play on every other step, octave down feels fuller)
+      if (i % 2 === 0) {
+        var bsc = ctx.createOscillator();
+        var bg = ctx.createGain();
+        bsc.type = 'square';
+        bsc.frequency.value = note(bass) / 1;
+        bg.gain.setValueAtTime(0.0001, t);
+        bg.gain.exponentialRampToValueAtTime(0.32, t + 0.02);
+        bg.gain.exponentialRampToValueAtTime(0.001, t + stepDur * 1.9);
+        bsc.connect(bg); bg.connect(this.musicGain);
+        bsc.start(t); bsc.stop(t + stepDur * 2);
+      }
+      this._nextTime += stepDur;
+      this._step += 1;
+    }
+  };
+
+  return PEGAudio;
+});

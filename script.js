@@ -1,0 +1,707 @@
+/*
+ * PEG RUSH - renderer, input and game loop (browser)
+ * Requires engine.js (PEGEngine) and audio.js (PEGAudio) as globals.
+ */
+(function () {
+  'use strict';
+
+  var W = 480, H = 800;
+  var canvas = document.getElementById('game');
+  var ctx = canvas.getContext('2d');
+  var stage = document.getElementById('stage');
+
+  var engine = new PEGEngine({ seed: (Date.now() % 100000) + 1 });
+  var audio = new PEGAudio();
+
+  var DPR = 1;
+  var lastFrameTime = performance.now();
+  var particles = [];
+  var texts = [];
+  var shake = 0;
+  var dprRatio = 2;
+
+  // Stars for background
+  var stars = [];
+  (function () {
+    for (var i = 0; i < 60; i++) {
+      stars.push({
+        x: Math.random() * W,
+        y: Math.random() * H,
+        r: Math.random() * 1.6 + 0.4,
+        tw: Math.random() * Math.PI * 2
+      });
+    }
+  })();
+
+  // HUD elements
+  var elScore = document.getElementById('hud-score');
+  var elBest = document.getElementById('hud-best');
+  var elLevel = document.getElementById('hud-level');
+  var elOrange = document.getElementById('hud-orange');
+  var elBalls = document.getElementById('hud-balls');
+  var elFever = document.getElementById('fever-banner');
+  var overlayTitle = document.getElementById('overlay-title');
+  var overlayClear = document.getElementById('overlay-clear');
+  var overlayOver = document.getElementById('overlay-over');
+  var clearStats = document.getElementById('clear-stats');
+  var overStats = document.getElementById('over-stats');
+  var btnStart = document.getElementById('btn-start');
+  var btnNext = document.getElementById('btn-next');
+  var btnRetry = document.getElementById('btn-retry');
+  var btnMusic = document.getElementById('btn-music');
+  var btnSfx = document.getElementById('btn-sfx');
+  var btnRestart = document.getElementById('btn-restart');
+
+  var best = 0;
+  try { best = parseInt(localStorage.getItem('peg-rush-best'), 10) || 0; } catch (e) {}
+
+  var hudCache = {};
+
+  function setText(el, key, v) {
+    if (hudCache[key] !== v) {
+      hudCache[key] = v;
+      el.textContent = v;
+    }
+  }
+
+  function persistBest() {
+    if (engine.points > best) {
+      best = engine.points;
+      try { localStorage.setItem('peg-rush-best', String(best)); } catch (e) {}
+    }
+  }
+
+  // ---------- input ----------
+  var aim = { active: false, angle: Math.PI / 2, power: 0.6, startX: 0, startY: 0, dist: 0 };
+
+  function toLogical(clientX, clientY) {
+    var rect = canvas.getBoundingClientRect();
+    return {
+      x: (clientX - rect.left) / rect.width * W,
+      y: (clientY - rect.top) / rect.height * H
+    };
+  }
+
+  function aimAngleFrom(point) {
+    var launcher = engine.getView().launcher;
+    var dx = point.x - launcher.x;
+    var dy = point.y - launcher.y;
+    var angle = Math.atan2(dy, dx);
+    var dist = Math.hypot(dx, dy);
+    var power = clamp(dist / 250, 0.18, 1);
+    return { angle: angle, power: power, dist: dist };
+  }
+
+  canvas.addEventListener('pointerdown', function (e) {
+    audio.ensure();
+    audio.play && 0;
+    // preventDefault for touch scroll handled via CSS touch-action
+    if (engine.state !== 'ready') return;
+    if (!titleHidden()) return;
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+    var p = toLogical(e.clientX, e.clientY);
+    aim.active = true;
+    aim.startX = p.x; aim.startY = p.y;
+    aim.dist = 0;
+    aim.angle = Math.PI / 2;
+    aim.power = 0.6;
+    e.preventDefault();
+  });
+
+  canvas.addEventListener('pointermove', function (e) {
+    if (!aim.active) return;
+    var p = toLogical(e.clientX, e.clientY);
+    var a = aimAngleFrom(p);
+    aim.angle = a.angle;
+    aim.power = a.power;
+    aim.dist = a.dist;
+    e.preventDefault();
+  });
+
+  function endAim(e, cancel) {
+    if (!aim.active) return;
+    aim.active = false;
+    if (cancel || engine.state !== 'ready') return;
+    var p = toLogical(e.clientX, e.clientY);
+    var dragDist = Math.hypot(p.x - aim.startX, p.y - aim.startY);
+    var angle, power;
+    if (dragDist < 22) {
+      // Quick tap: fire straight down with a steady power
+      angle = Math.PI / 2;
+      power = 0.55;
+    } else {
+      var a = aimAngleFrom(p);
+      angle = a.angle;
+      power = a.power;
+    }
+    engine.fire(angle, power);
+    e.preventDefault();
+  }
+
+  canvas.addEventListener('pointerup', function (e) { endAim(e, false); });
+  canvas.addEventListener('pointercancel', function (e) { endAim(e, true); });
+
+  function titleHidden() {
+    return overlayTitle.classList.contains('hidden');
+  }
+  function overlayVisible() {
+    return !titleHidden() || !overlayClear.classList.contains('hidden') || !overlayOver.classList.contains('hidden');
+  }
+
+  function showOverlay(el) { el.classList.remove('hidden'); }
+  function hideOverlay(el) { el.classList.add('hidden'); }
+
+  // ---------- buttons ----------
+  btnStart.addEventListener('click', function () {
+    audio.ensure();
+    audio.play('click');
+    hideOverlay(overlayTitle);
+    btnStart.blur();
+  });
+  btnNext.addEventListener('click', function () {
+    audio.ensure();
+    audio.play('click');
+    engine.nextLevel();
+    hideOverlay(overlayClear);
+    btnNext.blur();
+  });
+  btnRetry.addEventListener('click', function () {
+    audio.ensure();
+    audio.play('click');
+    engine.retryLevel();
+    hideOverlay(overlayOver);
+    btnRetry.blur();
+  });
+
+  btnMusic.addEventListener('click', function () {
+    audio.ensure();
+    audio.setMusic(!audio.musicOn);
+    updateToggleButtons();
+    btnMusic.blur();
+  });
+  btnSfx.addEventListener('click', function () {
+    audio.ensure();
+    audio.setSfx(!audio.sfxOn);
+    updateToggleButtons();
+    btnSfx.blur();
+  });
+  btnRestart.addEventListener('click', function () {
+    audio.ensure();
+    audio.play('click');
+    engine.reset(1, { fresh: true });
+    hideOverlay(overlayTitle);
+    hideOverlay(overlayClear);
+    hideOverlay(overlayOver);
+    btnRestart.blur();
+  });
+
+  try { audio.musicOn = localStorage.getItem('peg-rush-music') !== 'off'; } catch (e) {}
+  try { audio.sfxOn = localStorage.getItem('peg-rush-sfx') !== 'off'; } catch (e) {}
+  if (!audio.musicOn) audio.setMusic(false);
+  if (!audio.sfxOn) audio.setSfx(false);
+
+  function updateToggleButtons() {
+    btnMusic.textContent = audio.musicOn ? 'MUSIC: ON' : 'MUSIC: OFF';
+    btnSfx.textContent = audio.sfxOn ? 'SFX: ON' : 'SFX: OFF';
+    try { localStorage.setItem('peg-rush-music', audio.musicOn ? 'on' : 'off'); } catch (e) {}
+    try { localStorage.setItem('peg-rush-sfx', audio.sfxOn ? 'on' : 'off'); } catch (e) {}
+  }
+  updateToggleButtons();
+
+  // Also unlock audio on first interaction anywhere
+  window.addEventListener('pointerdown', function () { audio.ensure(); }, { once: true });
+  window.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') {
+      if (!overlayTitle.classList.contains('hidden')) btnStart.click();
+      else if (!overlayOver.classList.contains('hidden')) btnRetry.click();
+      else if (!overlayClear.classList.contains('hidden')) btnNext.click();
+    }
+  });
+
+  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+
+  // ---------- particles & texts ----------
+  function spawnParticles(x, y, color, count, speed, size) {
+    for (var i = 0; i < count; i++) {
+      var a = Math.random() * Math.PI * 2;
+      var v = speed * (0.3 + Math.random() * 0.9);
+      particles.push({
+        x: x, y: y,
+        vx: Math.cos(a) * v,
+        vy: Math.sin(a) * v - 60,
+        life: 0.55 + Math.random() * 0.5,
+        maxLife: 1,
+        color: color,
+        size: size * (0.6 + Math.random() * 0.8)
+      });
+    }
+    if (particles.length > 380) particles.splice(0, particles.length - 380);
+  }
+
+  function addText(x, y, text, color, size) {
+    texts.push({ x: x, y: y, text: text, life: 1, color: color, size: size || 16 });
+  }
+
+  function spawnFireworks() {
+    for (var i = 0; i < 3; i++) {
+      var x = 60 + Math.random() * (W - 120);
+      var y = 150 + Math.random() * 220;
+      var colors = ['#FFE45C', '#4FC3FF', '#FF9F2E', '#4DFFA6', '#FF6BD6'];
+      spawnParticles(x, y, colors[i % colors.length], 34, 260, 3.4);
+    }
+  }
+
+  // ---------- events ----------
+  function handleEvents(evs) {
+    for (var i = 0; i < evs.length; i++) {
+      var ev = evs[i];
+      switch (ev.type) {
+        case 'launch':
+          audio.play('launch');
+          var lx = engine.getView().launcher.x;
+          var ly = engine.getView().launcher.y;
+          spawnParticles(lx, ly, '#8CE9FF', 8, 170, 2.4);
+          aim.feverFired = false;
+          break;
+        case 'peg':
+          audio.play('peg');
+          spawnParticles(ev.peg.x, ev.peg.y, '#4FC3FF', 10, 190, 2.6);
+          addText(ev.peg.x, ev.peg.y - 8, '+' + ev.points, '#BFEFFF', 13);
+          if (engine.shotPegs > 1) addText(ev.peg.x + 18, ev.peg.y + 26, 'x' + ev.combo + ' COMBO', '#FFE45C', 13);
+          break;
+        case 'orange':
+          audio.play('orange');
+          shake = Math.max(shake, 8);
+          spawnParticles(ev.peg.x, ev.peg.y, '#FF9F2E', 20, 250, 3.2);
+          addText(ev.peg.x, ev.peg.y - 10, '+' + ev.points, '#FFD89B', 15);
+          if (engine.shotPegs > 1) addText(ev.peg.x + 18, ev.peg.y + 28, 'x' + ev.combo, '#FFE45C', 14);
+          if (ev.orangeLeft <= 3 && ev.orangeLeft > 0 && !aim.feverFired) {
+            aim.feverFired = true;
+            audio.play('fever');
+            showFever();
+          }
+          break;
+        case 'bumper':
+          audio.play('bumper');
+          var bumper = engine.bumpers[ev.bumper];
+          spawnParticles(bumper.x, bumper.y, '#FF4D6D', 12, 210, 2.6);
+          break;
+        case 'wall':
+          // subtle tick for wall bounces, but not basket touches every frame
+          audio.play('wall');
+          break;
+        case 'catch':
+          audio.play('catch');
+          spawnParticles(ev.x, ev.y - 6, '#4DFFA6', 22, 200, 2.6);
+          addText(ev.x, ev.y - 34, '+500 CAUGHT!', '#4DFFA6', 17);
+          break;
+        case 'miss':
+          audio.play('miss');
+          break;
+        case 'levelComplete':
+          audio.play(ev.ultra ? 'ultra' : 'clear');
+          spawnFireworks();
+          shake = Math.max(shake, ev.ultra ? 13 : 9);
+          break;
+        case 'complete':
+          persistBest();
+          showClearOverlay(ev.points, engine.level);
+          break;
+        case 'over':
+          audio.play('over');
+          persistBest();
+          showOverOverlay(engine.points, engine.level);
+          break;
+      }
+    }
+  }
+
+  function showFever() {
+    elFever.classList.remove('hidden');
+    elFever.classList.add('show');
+    setTimeout(function () {
+      elFever.classList.remove('show');
+      setTimeout(function () { elFever.classList.add('hidden'); }, 500);
+    }, 1400);
+  }
+
+  function showClearOverlay(points, level) {
+    persistBest();
+    clearStats.innerHTML =
+      'SCORE <b>' + points + '</b><br>LEVEL <b>' + level + '</b> CLEARED' +
+      (engine.pegsLeft() === 0 ? '<br><span class="ultra">ULTRA EXTREME FEVER!</span>' : '');
+    showOverlay(overlayClear);
+  }
+
+  function showOverOverlay(points, level) {
+    persistBest();
+    overStats.innerHTML = 'SCORE <b>' + points + '</b><br>LEVEL ' + level + ' · KEEP TRYING!';
+    showOverlay(overlayOver);
+  }
+
+  // ---------- rendering ----------
+  function backgroundGradient() {
+    var g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#221046');
+    g.addColorStop(0.55, '#170B31');
+    g.addColorStop(1, '#0B0518');
+    return g;
+  }
+
+  function drawBackground(time) {
+    ctx.fillStyle = backgroundGradient();
+    ctx.fillRect(0, 0, W, H);
+    // stars
+    for (var i = 0; i < stars.length; i++) {
+      var s = stars[i];
+      var a = 0.35 + 0.35 * Math.sin(time * 0.0018 + s.tw);
+      ctx.globalAlpha = Math.max(0.05, a);
+      ctx.fillStyle = '#CFE8FF';
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawWalls() {
+    ctx.save();
+    ctx.strokeStyle = '#5A2BD8';
+    ctx.shadowColor = '#9A5CFF';
+    ctx.shadowBlur = 12;
+    ctx.lineWidth = 4;
+    ctx.globalAlpha = 0.9;
+    ctx.beginPath();
+    ctx.moveTo(7, 7);
+    ctx.lineTo(W - 7, 7);
+    ctx.moveTo(7, 7);
+    ctx.lineTo(7, H - 4);
+    ctx.moveTo(W - 7, 7);
+    ctx.lineTo(W - 7, H - 4);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawPegs(time) {
+    for (var i = 0; i < engine.pegs.length; i++) {
+      var p = engine.pegs[i];
+      if (p.hit) continue;
+      var pulse = 1 + 0.09 * Math.sin(time * 0.004 + p.glint);
+      var r = p.r * pulse;
+      ctx.save();
+      ctx.shadowColor = p.orange ? '#FF8A1A' : '#38BFFF';
+      ctx.shadowBlur = p.orange ? 16 * pulse : 10;
+      var g = ctx.createRadialGradient(p.x - r * 0.3, p.y - r * 0.3, r * 0.15, p.x, p.y, r);
+      if (p.orange) {
+        g.addColorStop(0, '#FFF3D0');
+        g.addColorStop(0.45, '#FFB13D');
+        g.addColorStop(1, '#E5630B');
+      } else {
+        g.addColorStop(0, '#EAFBFF');
+        g.addColorStop(0.45, '#4FC3FF');
+        g.addColorStop(1, '#1D6FD1');
+      }
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  function drawBumpers(time) {
+    for (var i = 0; i < engine.bumpers.length; i++) {
+      var b = engine.bumpers[i];
+      var flash = b.flash > 0 ? b.flash / 0.35 : 0;
+      var r = b.r + flash * 6;
+      ctx.save();
+      ctx.shadowColor = '#FF2E5A';
+      ctx.shadowBlur = 16 + flash * 26;
+      var g = ctx.createRadialGradient(b.x - 4, b.y - 4, 2, b.x, b.y, r);
+      g.addColorStop(0, '#FFE0E8');
+      g.addColorStop(0.5, '#FF4D6D');
+      g.addColorStop(1, '#B31338');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#FFD0DB';
+      ctx.lineWidth = 2;
+      ctx.globalAlpha = 0.85;
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, r * 0.55, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  function drawBasket() {
+    var b = engine.getView().basket;
+    ctx.save();
+    var bw = b.w, h = b.h;
+    var x = b.x - bw / 2, y = b.y - h / 2;
+    ctx.shadowColor = '#2BE07F';
+    ctx.shadowBlur = 18;
+    ctx.fillStyle = '#0E4D2E';
+    roundRect(ctx, x, y, bw, h, 6);
+    ctx.fill();
+    ctx.fillStyle = '#2BE07F';
+    roundRect(ctx, x, y, bw, 4, 2);
+    ctx.fill();
+    ctx.fillStyle = '#B9FFD2';
+    roundRect(ctx, x + 6, y + 5, bw - 12, 2.5, 1);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawLauncher() {
+    var launcher = engine.getView().launcher;
+    var angle = (aim.active ? aim.angle : Math.PI / 2);
+    var inReady = engine.state === 'ready';
+    ctx.save();
+    ctx.translate(launcher.x, launcher.y);
+    ctx.rotate(angle - Math.PI / 2);
+    ctx.shadowColor = '#8CE9FF';
+    ctx.shadowBlur = 10;
+    // body
+    ctx.fillStyle = '#1B2340';
+    ctx.strokeStyle = '#8CE9FF';
+    ctx.lineWidth = 2;
+    roundRect(ctx, -13, -6, 26, 14, 5);
+    ctx.fill();
+    ctx.stroke();
+    // barrel
+    ctx.fillStyle = '#0F1526';
+    roundRect(ctx, -6, 6, 12, 22, 4);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#8CE9FF';
+    ctx.beginPath();
+    ctx.arc(0, 22, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    if (inReady && !aim.active) {
+      // Aim hint: subtle dashed line downward
+      ctx.save();
+      ctx.strokeStyle = 'rgba(140, 233, 255, 0.28)';
+      ctx.setLineDash([5, 9]);
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(launcher.x, launcher.y + 26);
+      ctx.lineTo(launcher.x, Math.min(H - 40, launcher.y + 26 + 90));
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // aim guide while dragging
+    if (inReady && aim.active) {
+      var len = 46 + aim.power * 120;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255, 228, 92, 0.85)';
+      ctx.lineWidth = 3;
+      ctx.setLineDash([8, 7]);
+      ctx.beginPath();
+      ctx.moveTo(launcher.x, launcher.y);
+      ctx.lineTo(launcher.x + Math.cos(aim.angle) * len, launcher.y + Math.sin(aim.angle) * len);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      // arrowhead
+      var ax = launcher.x + Math.cos(aim.angle) * len;
+      var ay = launcher.y + Math.sin(aim.angle) * len;
+      ctx.translate(ax, ay);
+      ctx.rotate(aim.angle);
+      ctx.fillStyle = '#FFE45C';
+      ctx.beginPath();
+      ctx.moveTo(10, 0);
+      ctx.lineTo(-6, -6);
+      ctx.lineTo(-6, 6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      // power bar
+      ctx.save();
+      var bx = launcher.x - 46;
+      var by = launcher.y + 24;
+      ctx.fillStyle = 'rgba(10, 6, 24, 0.65)';
+      roundRect(ctx, bx, by, 92, 9, 4);
+      ctx.fill();
+      var pg = ctx.createLinearGradient(bx, 0, bx + 92, 0);
+      pg.addColorStop(0, '#4DFFA6');
+      pg.addColorStop(0.6, '#FFE45C');
+      pg.addColorStop(1, '#FF4D6D');
+      ctx.fillStyle = pg;
+      roundRect(ctx, bx + 2, by + 2, 88 * aim.power, 5, 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  function drawBall(ball, readyGlow) {
+    ctx.save();
+    // trail
+    if (ball && ball.trail && ball.trail.length > 1) {
+      for (var i = 0; i < ball.trail.length; i++) {
+        var t = ball.trail[i];
+        var alpha = (i / ball.trail.length) * 0.38;
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = '#FFE45C';
+        ctx.beginPath();
+        ctx.arc(t.x, t.y, ball.r * (0.35 + 0.6 * (i / ball.trail.length)), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+    var pos;
+    if (ball) pos = ball;
+    else {
+      var launcher = engine.getView().launcher;
+      var angle = (aim.active ? aim.angle : Math.PI / 2);
+      pos = { x: launcher.x + Math.cos(angle) * 30, y: launcher.y + Math.sin(angle) * 30, r: 8 };
+    }
+    ctx.shadowColor = readyGlow ? '#4DFFA6' : '#FFE45C';
+    ctx.shadowBlur = 16;
+    var g = ctx.createRadialGradient(pos.x - 2.5, pos.y - 2.5, 1, pos.x, pos.y, pos.r);
+    g.addColorStop(0, '#FFFFFF');
+    g.addColorStop(0.55, '#FFE45C');
+    g.addColorStop(1, '#C78A1A');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(pos.x, pos.y, pos.r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawDangerZone() {
+    var g = ctx.createLinearGradient(0, 640, 0, H);
+    g.addColorStop(0, 'rgba(255, 77, 109, 0)');
+    g.addColorStop(1, 'rgba(255, 77, 109, 0.14)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 640, W, H - 640);
+  }
+
+  function drawParticles() {
+    for (var i = 0; i < particles.length; i++) {
+      var p = particles[i];
+      ctx.globalAlpha = clamp(p.life / p.maxLife, 0, 1);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawTexts() {
+    ctx.save();
+    ctx.textAlign = 'center';
+    for (var i = 0; i < texts.length; i++) {
+      var t = texts[i];
+      var a = clamp(t.life, 0, 1);
+      ctx.globalAlpha = a;
+      ctx.font = '700 ' + t.size + 'px "Press Start 2P", monospace';
+      ctx.fillStyle = t.color;
+      ctx.shadowColor = t.color;
+      ctx.shadowBlur = 8;
+      ctx.fillText(t.text, t.x, t.y);
+    }
+    ctx.restore();
+    ctx.globalAlpha = 1;
+  }
+
+  function roundRect(c, x, y, w, h, r) {
+    c.beginPath();
+    c.moveTo(x + r, y);
+    c.arcTo(x + w, y, x + w, y + h, r);
+    c.arcTo(x + w, y + h, x, y + h, r);
+    c.arcTo(x, y + h, x, y, r);
+    c.arcTo(x, y, x + w, y, r);
+    c.closePath();
+  }
+
+  function render(time) {
+    ctx.save();
+    if (shake > 0.3) {
+      ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+    }
+
+    drawBackground(time);
+    drawWalls();
+    drawDangerZone();
+    drawBumpers(time);
+    drawPegs(time);
+    drawBasket();
+    drawLauncher();
+    drawBall(engine.ball, engine.state === 'ready');
+
+    // particles & texts
+    for (var i = particles.length - 1; i >= 0; i--) {
+      var p = particles[i];
+      p.life -= 1 / 60;
+      if (p.life <= 0) { particles.splice(i, 1); continue; }
+      p.x += p.vx / 60;
+      p.y += p.vy / 60;
+      p.vy += 320 / 60;
+      p.vx *= 0.985;
+    }
+    drawParticles();
+    for (var j = texts.length - 1; j >= 0; j--) {
+      var t = texts[j];
+      t.life -= 1 / 55;
+      t.y -= 0.55;
+      if (t.life <= 0) texts.splice(j, 1);
+    }
+    drawTexts();
+
+    // flash overlay on orange hit
+    if (engine.flash > 0) {
+      ctx.fillStyle = 'rgba(255, 200, 80, ' + (engine.flash * 0.32) + ')';
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    ctx.restore();
+    if (shake > 0.3) shake *= 0.88;
+
+    // HUD
+    persistBest();
+    setText(elScore, 'score', String(engine.points));
+    setText(elBest, 'best', String(Math.max(best, engine.points)));
+    setText(elLevel, 'level', String(engine.level));
+    setText(elOrange, 'orange', String(engine.orangeRemaining()));
+    var ballsStr = '';
+    for (var k = 0; k < engine.ballsLeft; k++) ballsStr += '●';
+    setText(elBalls, 'balls', ballsStr);
+  }
+
+  // ---------- main loop ----------
+  function frame(now) {
+    var dt = Math.min((now - lastFrameTime) / 1000, 1 / 20);
+    lastFrameTime = now;
+    engine.update(dt);
+    handleEvents(engine.consumeEvents());
+    render(now);
+    requestAnimationFrame(frame);
+  }
+
+  // ---------- init ----------
+  function resize() {
+    var rect = stage.getBoundingClientRect();
+    var scale = Math.min(rect.width / W, rect.height / H);
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.style.width = Math.round(W * scale) + 'px';
+    canvas.style.height = Math.round(H * scale) + 'px';
+    canvas.width = Math.round(W * DPR);
+    canvas.height = Math.round(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+
+  window.addEventListener('resize', resize);
+  window.addEventListener('orientationchange', function () { setTimeout(resize, 250); });
+
+  resize();
+  requestAnimationFrame(function (now) {
+    lastFrameTime = now;
+    requestAnimationFrame(frame);
+  });
+})();

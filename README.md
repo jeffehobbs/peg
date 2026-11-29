@@ -1,0 +1,24 @@
+# PEG RUSH
+
+A bright, physics-based arcade peg-clearing game (a Peggle-style homage) for the browser — no build step, no dependencies, no assets. Everything is drawn on a canvas and synthesized with Web Audio.
+
+Open `index.html` (or serve this folder) and play. The only network request is the Google Fonts "Press Start 2P" font, and the page falls back to a monospace font without it.
+
+**Play:** drag on the board to aim, release to fire. The ball launches from the launcher at the top-middle of the board, bounces off the bumpers, and clears the pegs it hits. Clear all **25 orange pegs** (out of 100) to finish the level. The basket slides left↔right at the bottom — catch the ball in it to save it, earn +500, and refund a ball. Chain orange hits for a combo multiplier (up to 10x). 10 balls per level; catching the ball grants +1 bonus ball.
+
+**Test:** `node dev/logic-test.js` runs the engine headless in Node. It checks board generation (exactly 100 pegs, 25 orange, no overlaps, all inside the board), an aimed shot removing a target orange peg, a shot under real gravity ending cleanly, the basket catch path (+1 ball refund), full orange clear → level complete, and game over when balls run out. 17 checks, exits non-zero on any failure.
+
+**Files:**
+
+| File | Role |
+|------|------|
+| `engine.js` | DOM-free physics + rules (`PEGEngine`): board gen, launcher, ball physics, peg/bumper/basket collision, scoring, level flow |
+| `audio.js` | `PEGAudio`: Web Audio SFX (launch, hit, bumper, catch, miss, level clear) + a chiptune loop |
+| `script.js` | Canvas renderer + input: DPR-scaled canvas, drag-to-aim (release to fire) with quick-tap fire, HUD, particles, screen shake, fever banner, overlays, localStorage best score |
+| `index.html` | HUD (score/best/level/orange/balls), canvas, fever banner, title/clear/game-over overlays, music/sfx/restart buttons |
+| `style.css` | Neon arcade theme; responsive frame (max-width 480px, `100dvh`, phone/tablet media queries, safe-area padding) |
+| `dev/logic-test.js` | Headless engine tests |
+
+**Controls:** drag anywhere on the board to aim, release to fire (quick tap fires straight down). `M` toggles music, `SFX`/`M` mute buttons toggle music/SFX, `RESTART` restarts the level.
+
+**Hosting:** this is a fully static site — it deploys to GitHub Pages as-is.

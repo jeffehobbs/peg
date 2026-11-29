@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#170B31">
+  <meta name="description" content="PEG RUSH - a bright arcade peg-clearing game. Strike the orange pegs, bounce off the bumpers, catch the ball in the basket.">
+  <title>PEG RUSH - Arcade Peg-Clearing</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='%236e3ff2'/%3E%3Ccircle cx='16' cy='16' r='6' fill='%23ff9f2e'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="frame">
+    <header class="hud">
+      <div class="hud-item"><span class="hud-label">SCORE</span><span id="hud-score" class="hud-value">0</span></div>
+      <div class="hud-item"><span class="hud-label">BEST</span><span id="hud-best" class="hud-value">0</span></div>
+      <div class="hud-item"><span class="hud-label">LEVEL</span><span id="hud-level" class="hud-value">1</span></div>
+      <div class="hud-item"><span class="hud-label">ORANGE</span><span id="hud-orange" class="hud-value orange">25</span></div>
+      <div class="hud-item"><span class="hud-label">BALLS</span><span id="hud-balls" class="hud-value balls">●●●●●●●●●●</span></div>
+    </header>
+
+    <main class="stage" id="stage">
+      <canvas id="game" width="480" height="800" aria-label="PEG RUSH game board"></canvas>
+
+      <div class="fever hidden" id="fever-banner"><span>EXTREME FEVER!</span></div>
+
+      <div class="overlay" id="overlay-title">
+        <div class="overlay-inner">
+          <h1 class="game-title">PEG<br>RUSH</h1>
+          <p class="tagline">ARCADE PEG-CLEARING</p>
+          <ul class="how">
+            <li><b>DRAG</b> to aim &nbsp;·&nbsp; <b>RELEASE</b> to fire</li>
+            <li>Clear the <span class="o">25 orange pegs</span> to finish the level</li>
+            <li>Bounce off the <span class="r">bumpers</span> to steer the ball</li>
+            <li>Catch the ball in the <span class="g">basket</span> to save it &amp; earn +500</li>
+          </ul>
+          <button class="big-btn" id="btn-start">INSERT COIN</button>
+          <p class="fine-print">10 balls per level &nbsp;·&nbsp; catching refunds the ball +1</p>
+        </div>
+      </div>
+
+      <div class="overlay hidden" id="overlay-clear">
+        <div class="overlay-inner">
+          <h2 class="overlay-title-clear">LEVEL CLEAR!</h2>
+          <p id="clear-stats" class="stats"></p>
+          <button class="big-btn" id="btn-next">NEXT LEVEL</button>
+        </div>
+      </div>
+
+      <div class="overlay hidden" id="overlay-over">
+        <div class="overlay-inner">
+          <h2 class="overlay-title-over">GAME OVER</h2>
+          <p id="over-stats" class="stats"></p>
+          <button class="big-btn" id="btn-retry">TRY AGAIN</button>
+        </div>
+      </div>
+    </main>
+
+    <footer class="bar">
+      <button id="btn-music" type="button">MUSIC: ON</button>
+      <button id="btn-sfx" type="button">SFX: ON</button>
+      <button id="btn-restart" type="button">RESTART</button>
+    </footer>
+  </div>
+
+  <script src="engine.js"></script>
+  <script src="audio.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>

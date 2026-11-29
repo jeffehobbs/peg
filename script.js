@@ -123,11 +123,12 @@
     var p = toLogical(e.clientX, e.clientY);
     var dragDist = Math.hypot(p.x - aim.startX, p.y - aim.startY);
     var angle, power;
-    if (dragDist < 22) {
-      // Quick tap: fire straight down with a steady power
+    if (dragDist < 6) {
+      // Genuine quick tap: fire straight down with a steady power
       angle = Math.PI / 2;
       power = 0.55;
     } else {
+      // Deliberate drag: fire along the aimed angle, exactly as the guide shows
       var a = aimAngleFrom(p);
       angle = a.angle;
       power = a.power;

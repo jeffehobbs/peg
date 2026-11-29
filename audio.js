@@ -52,6 +52,12 @@
     }
     var AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return false;
+    // iOS 17+ / Safari 17+: route Web Audio through the "playback" channel so
+    // the hardware mute switch does not silence the game (like YouTube/Spotify).
+    // Guarded: older browsers ignore it; iOS < 17 cannot bypass the mute switch.
+    if (typeof navigator !== 'undefined' && navigator.audioSession) {
+      try { navigator.audioSession.type = 'playback'; } catch (e) {}
+    }
     this.ctx = new AC();
     this.master = this.ctx.createGain();
     this.master.gain.value = 0.9;

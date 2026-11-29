@@ -30,10 +30,8 @@
   var BASE_BALL_COUNT = 10;
   var MAX_BALL_COUNT = 12;
   var ORANGE_COUNT = 25;
-  var COLS = 10, ROWS = 10, SPX = 40, SPY = 34;
-  var FIELD_Y0 = 178;
+  var COLS = 10, ROWS = 10;
   var MIN_SPEED = 430, MAX_SPEED = 1350;
-  var SETTLE_SPEED = 42, SETTLE_TIME = 1.4, MAX_FLIGHT = 30;
   var COMBO_CAP = 10;
 
   function mulberry32(seed) {
@@ -84,15 +82,23 @@
     var opts = this.opts;
     this.rng = mulberry32((opts.seed || 1) + this.level * 7919);
 
-    this.pegs = [];
+    // Every level gets a new arrangement: random spacing, offset and per-peg
+    // jitter. The field is kept clear of the side bumpers and inside the board.
+    var SPX = 36 + this.rng() * 2;   // column spacing 36..38
+    var SPY = 32 + this.rng() * 4;   // row spacing 32..36
     var fieldW = (COLS - 1) * SPX;
-    var x0 = (W - fieldW) / 2;
+    var fieldH = (ROWS - 1) * SPY;
+    var maxX0 = 418 - fieldW;        // right edge <= 418 (bumper clearance)
+    var x0 = 62 + this.rng() * Math.max(1, maxX0 - 62);
+    var y0 = 150 + this.rng() * 85;  // 150..235; bottom = y0 + fieldH <= 559
+
+    this.pegs = [];
     for (var r = 0; r < ROWS; r++) {
       for (var c = 0; c < COLS; c++) {
         this.pegs.push({
           id: r * COLS + c,
-          x: x0 + c * SPX,
-          y: FIELD_Y0 + r * SPY,
+          x: clamp(x0 + c * SPX + (this.rng() - 0.5) * 5, 16, 464),
+          y: clamp(y0 + r * SPY + (this.rng() - 0.5) * 5, 150, 600),
           r: PEG_R,
           orange: false,
           hit: false,
@@ -223,7 +229,7 @@
     if (this.state === 'celebrate') {
       this.celebrateTimer -= dt;
       this._physics(dt);
-      if (this.ball && this.ball.y > H + 60) this.ball = null;
+      if (this.ball && this.ball.y - this.ball.r > H) this.ball = null;
       if (this.celebrateTimer <= 0) {
         this.state = 'complete';
         this.ball = null;
@@ -239,7 +245,8 @@
 
     if (this.state !== 'flying') return; // caught or celebrate started
 
-    if (this.ball && this.ball.y > H + 60) this.ball = null;
+    // the ball disappears only when it falls down and out of the playing area
+    if (this.ball && this.ball.y - this.ball.r > H) this.ball = null;
 
     if (this.ball == null) {
       if (this.orangeRemaining() <= 0) this._startCelebrate();
@@ -249,18 +256,6 @@
 
     if (this.orangeRemaining() <= 0) {
       this._startCelebrate();
-      return;
-    }
-
-    if (this.flightTime > MAX_FLIGHT) {
-      this.ball = null;
-      this._endShot('lost');
-      return;
-    }
-    var speed = Math.hypot(this.ball.vx, this.ball.vy);
-    if (this.flightTime > SETTLE_TIME && speed < SETTLE_SPEED) {
-      this.ball = null;
-      this._endShot('settled');
       return;
     }
   };

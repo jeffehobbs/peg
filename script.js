@@ -13,12 +13,10 @@
   var engine = new PEGEngine({ seed: (Date.now() % 100000) + 1 });
   var audio = new PEGAudio();
 
-  var DPR = 1;
   var lastFrameTime = performance.now();
   var particles = [];
   var texts = [];
   var shake = 0;
-  var dprRatio = 2;
 
   // Stars for background
   var stars = [];
@@ -688,12 +686,19 @@
   function resize() {
     var rect = stage.getBoundingClientRect();
     var scale = Math.min(rect.width / W, rect.height / H);
-    DPR = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.style.width = Math.round(W * scale) + 'px';
-    canvas.style.height = Math.round(H * scale) + 'px';
-    canvas.width = Math.round(W * DPR);
-    canvas.height = Math.round(H * DPR);
-    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    var dpr = Math.min(window.devicePixelRatio || 1, 3);   // actual device ratio, capped
+    var cssW = Math.round(W * scale);
+    var cssH = Math.round(H * scale);
+    canvas.style.width = cssW + 'px';
+    canvas.style.height = cssH + 'px';
+    // Back the canvas with exactly dpr device pixels per CSS pixel, no matter
+    // how big or small it is displayed. This keeps edges natively crisp on
+    // retina/HiDPI screens (the old fixed 480xDPR backing store was upscaled
+    // on high-DPR displays, which is what looked blurry).
+    canvas.width = Math.max(1, Math.round(cssW * dpr));
+    canvas.height = Math.max(1, Math.round(cssH * dpr));
+    var t = canvas.width / W;   // logical 480x800 -> device pixels
+    ctx.setTransform(t, 0, 0, t, 0, 0);
   }
 
   window.addEventListener('resize', resize);

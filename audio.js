@@ -168,6 +168,26 @@
           }).call(this, seq2[i], i * 90);
         }
         break;
+      case 'odeToJoy':
+        // Canonical melody, triangle wave, ~0.17s notes, held final notes.
+        var seq4 = [
+          ['E4', 0.17], ['E4', 0.17], ['F4', 0.17], ['G4', 0.17],
+          ['G4', 0.17], ['F4', 0.17], ['E4', 0.17], ['D4', 0.17],
+          ['C4', 0.17], ['C4', 0.17], ['D4', 0.17], ['E4', 0.17],
+          ['E4', 0.32], ['D4', 0.48],
+          ['E4', 0.17], ['E4', 0.17], ['F4', 0.17], ['G4', 0.17],
+          ['G4', 0.17], ['F4', 0.17], ['E4', 0.17], ['D4', 0.17],
+          ['C4', 0.17], ['C4', 0.17], ['D4', 0.17], ['E4', 0.17],
+          ['D4', 0.32], ['C4', 0.55]
+        ];
+        var odeDelay = 0;
+        for (i = 0; i < seq4.length; i++) {
+          (function (n, dur, delay) {
+            setTimeout(function () { if (this.ctx) this._tone(note(n), dur, 'triangle', 0.32); }, delay);
+          }).call(this, seq4[i][0], seq4[i][1], odeDelay);
+          odeDelay += Math.round(seq4[i][1] * 1000) + 8;
+        }
+        break;
       case 'over':
         var seq3 = ['E4', 'C4', 'A3', 'F3'];
         for (i = 0; i < seq3.length; i++) {

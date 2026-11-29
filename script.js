@@ -38,6 +38,7 @@
   var elOrange = document.getElementById('hud-orange');
   var elBalls = document.getElementById('hud-balls');
   var elFever = document.getElementById('fever-banner');
+  var elSlowmoBanner = document.getElementById('slowmo-banner');
   var overlayTitle = document.getElementById('overlay-title');
   var overlayClear = document.getElementById('overlay-clear');
   var overlayOver = document.getElementById('overlay-over');
@@ -160,6 +161,7 @@
   btnNext.addEventListener('click', function () {
     audio.ensure();
     audio.play('click');
+    hideSlowmoBanner();
     engine.nextLevel();
     hideOverlay(overlayClear);
     btnNext.blur();
@@ -187,6 +189,7 @@
   btnRestart.addEventListener('click', function () {
     audio.ensure();
     audio.play('click');
+    hideSlowmoBanner();
     engine.reset(1, { fresh: true });
     hideOverlay(overlayTitle);
     hideOverlay(overlayClear);
@@ -298,11 +301,20 @@
           audio.play('miss');
           break;
         case 'levelComplete':
-          audio.play(ev.ultra ? 'ultra' : 'clear');
+          audio.play('odeToJoy');
+          audio.stopMusic();
+          showSlowmoBanner();
           spawnFireworks();
           shake = Math.max(shake, ev.ultra ? 13 : 9);
           break;
+        case 'slowmoCatch':
+          audio.play('fever');
+          spawnParticles(ev.x, ev.y - 6, '#4DFFA6', 26, 230, 3);
+          addText(ev.x, ev.y - 64, '+' + ev.points + ' PTS!', '#4DFFA6', 24);
+          break;
         case 'complete':
+          hideSlowmoBanner();
+          if (audio.musicOn) audio.startMusic();
           persistBest();
           showClearOverlay(ev.points, engine.level);
           break;
@@ -313,6 +325,18 @@
           break;
       }
     }
+  }
+
+  function showSlowmoBanner() {
+    if (!elSlowmoBanner) return;
+    elSlowmoBanner.classList.remove('hidden');
+    elSlowmoBanner.classList.add('show');
+  }
+
+  function hideSlowmoBanner() {
+    if (!elSlowmoBanner) return;
+    elSlowmoBanner.classList.remove('show');
+    elSlowmoBanner.classList.add('hidden');
   }
 
   function showFever() {
@@ -656,6 +680,15 @@
     // flash overlay on orange hit
     if (engine.flash > 0) {
       ctx.fillStyle = 'rgba(255, 200, 80, ' + (engine.flash * 0.32) + ')';
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    // slow-motion vignette during the celebration
+    if (engine.state === 'celebrate') {
+      var vg = ctx.createRadialGradient(W / 2, H * 0.42, H * 0.22, W / 2, H * 0.42, H * 0.66);
+      vg.addColorStop(0, 'rgba(6, 3, 18, 0)');
+      vg.addColorStop(1, 'rgba(6, 3, 18, 0.72)');
+      ctx.fillStyle = vg;
       ctx.fillRect(0, 0, W, H);
     }
 

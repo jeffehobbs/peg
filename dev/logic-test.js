@@ -187,6 +187,93 @@ console.log('\nPEG RUSH - logic test\n');
   check('a miss event was emitted', evs.some(function (ev) { return ev.type === 'miss'; }));
 })();
 
+// ---- 7. slow-motion celebration (odeToJoy finale) ----
+// Helper: force the engine straight into the celebration state and return a
+// stepper that records all events emitted during the loop.
+function celebrateStepper(e, maxSteps, dt) {
+  e.consumeEvents(); // drain anything pending (e.g. from _startCelebrate)
+  e._startCelebrate();
+  var evs = [];
+  var steps = 0;
+  while (e.state === 'celebrate' && steps < maxSteps) {
+    e.update(dt);
+    steps++;
+    evs = evs.concat(e.consumeEvents());
+  }
+  return { events: evs, steps: steps, state: e.state };
+}
+
+(function () {
+  // 7a. default celebrate duration is comfortably longer than 5 seconds
+  var e = new E({ seed: 7, gravity: 0, basketSpeed: 0 });
+  check('default celebrate duration >= 5s', e.opts.celebrateDuration >= 5,
+    'got ' + e.opts.celebrateDuration);
+
+  // 7b. the celebration runs in real time (timer not scaled) and completes
+  var e2 = new E({ seed: 7, gravity: 0, basketSpeed: 0 });
+  var r = celebrateStepper(e2, 4000, 1 / 60);
+  var seconds = r.steps / 60;
+  check('celebration lasts >= 5s of real time', seconds >= 5, seconds.toFixed(2) + 's over ' + r.steps + ' steps');
+  check('celebration ends as complete', r.state === 'complete', 'state ' + r.state);
+  check('complete event emitted on expiry', r.events.some(function (ev) { return ev.type === 'complete'; }));
+  check('no slowmoCatch on timer expiry', !r.events.some(function (ev) { return ev.type === 'slowmoCatch'; }));
+
+  // 7c. ball physics runs at slow-mo speed during the celebration
+  var A = new E({ seed: 7, gravity: 1300, basketSpeed: 0 });
+  var B = new E({ seed: 7, gravity: 1300, basketSpeed: 0 });
+  A.ball = { x: 240, y: 80, vx: 0, vy: 60, r: 8, trail: [] };
+  B.ball = { x: 240, y: 80, vx: 0, vy: 60, r: 8, trail: [] };
+  A.state = 'flying';
+  B.state = 'flying';
+  A._startCelebrate(); // mirror the real flow: celebrate starts mid-shot
+  A.consumeEvents();
+  var dA = 0, dB = 0;
+  var yA0 = A.ball.y, yB0 = B.ball.y;
+  A.update(1 / 60);
+  B.update(1 / 60);
+  dA = A.ball.y - yA0;
+  dB = B.ball.y - yB0;
+  check('ball physics slowed during celebrate', dA > 0 && dA < dB * 0.6,
+    'A: ' + dA.toFixed(4) + ' B: ' + dB.toFixed(4) + ' (ratio ' + (dB > 0 ? dA / dB : 0).toFixed(2) + ')');
+
+  // 7d. basket crawl slows during the celebration
+  var e3 = new E({ seed: 7, basketSpeed: 120, gravity: 0 });
+  var e4 = new E({ seed: 7, basketSpeed: 120, gravity: 0 });
+  e3.basketX = 240;
+  e3.basketDir = 1;
+  e4.basketX = 240;
+  e4.basketDir = 1;
+  e3._startCelebrate();
+  var b3x0 = e3.basketX, b4x0 = e4.basketX;
+  e3.update(1 / 60);
+  e4.update(1 / 60);
+  var b3move = e3.basketX - b3x0, b4move = e4.basketX - b4x0;
+  check('basket crawls in slow-mo during celebrate', b3move > 0 && b3move < b4move * 0.6,
+    'A: ' + b3move.toFixed(3) + ' B: ' + b4move.toFixed(3));
+
+  // 7e. catching the ball during the celebration awards the bonus and completes
+  var e5 = new E({ seed: 99, gravity: 1300, basketSpeed: 0 });
+  e5.basketX = 240;
+  e5.basketDir = 1;
+  e5._startCelebrate();
+  e5.ball = { x: 240, y: 712, vx: 0, vy: 150, r: 8, trail: [] };
+  var e5events = [];
+  var steps5 = 0;
+  while (e5.state === 'celebrate' && steps5 < 200) {
+    e5.update(1 / 60);
+    steps5++;
+    e5events = e5events.concat(e5.consumeEvents());
+  }
+  check('ball caught during celebration', e5events.some(function (ev) { return ev.type === 'slowmoCatch'; }),
+    'events: ' + e5events.map(function (ev) { return ev.type; }).join(','));
+  check('slow-mo catch emits slowmoCatch with bonus points', e5events.some(function (ev) {
+    return ev.type === 'slowmoCatch' && ev.points === e5.opts.slowMoCatchScore;
+  }));
+  check('slow-mo catch completes the level', e5.state === 'complete', 'state ' + e5.state);
+  check('slow-mo catch awards the bonus to the score', e5.points === e5.opts.slowMoCatchScore,
+    'points ' + e5.points);
+})();
+
 console.log('\n' + passes.length + ' passed, ' + failures.length + ' failed');
 if (failures.length > 0) {
   console.log('\nFailures:');

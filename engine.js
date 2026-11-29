@@ -32,6 +32,9 @@
   var ORANGE_COUNT = 25;
   var MIN_SPEED = 430, MAX_SPEED = 1350;
   var COMBO_CAP = 10;
+  var SLOW_MO_FACTOR = 0.28;       // physics/basket speed during the celebration
+  var CELEBRATE_DURATION = 7.5;    // real seconds of slow-motion fanfare
+  var SLOW_MO_CATCH_SCORE = 2000;  // bonus for catching the ball during slow-mo
   var LAYOUT_NAMES = ['grid', 'hex', 'arc', 'diagonal', 'wave', 'diamond', 'triangle'];
 
   // Smooth per-row peg counts for the shape layouts (diamond / triangle).
@@ -160,7 +163,10 @@
       comboCap: COMBO_CAP,
       catchScore: 500,
       blueScore: 100,
-      orangeScore: 250
+      orangeScore: 250,
+      slowMoFactor: SLOW_MO_FACTOR,
+      celebrateDuration: CELEBRATE_DURATION,
+      slowMoCatchScore: SLOW_MO_CATCH_SCORE
     }, opts);
     this.points = 0;
     this.levelStartScore = 0;
@@ -295,8 +301,9 @@
 
   PEGEngine.prototype._startCelebrate = function () {
     if (this.state === 'celebrate' || this.state === 'complete') return;
+    var opts = this.opts;
     this.state = 'celebrate';
-    this.celebrateTimer = 1.6;
+    this.celebrateTimer = opts.celebrateDuration;
     var ultra = this.pegsLeft() === 0;
     this.emit({ type: 'levelComplete', ultra: ultra, points: this.points });
   };
@@ -304,9 +311,11 @@
   PEGEngine.prototype.update = function (dt) {
     var opts = this.opts;
     var maxX = BASKET_MAX_X;
+    // During the slow-motion celebration the basket crawls as well.
+    var speedScale = (this.state === 'celebrate') ? opts.slowMoFactor : 1;
     if (this.basketX + opts.basketWidth / 2 > maxX) this.basketDir = -1;
     if (this.basketX - opts.basketWidth / 2 < BASKET_MIN_X) this.basketDir = 1;
-    this.basketX += this.basketDir * this.basketSpeed * dt;
+    this.basketX += this.basketDir * this.basketSpeed * speedScale * dt;
     this.basketX = clamp(this.basketX, BASKET_MIN_X, maxX);
 
     for (var i = 0; i < this.bumpers.length; i++) {
@@ -316,8 +325,9 @@
     if (this.flash > 0) this.flash = Math.max(0, this.flash - dt);
 
     if (this.state === 'celebrate') {
+      // The fanfare runs in real time, but the ball and the basket move in slow motion.
       this.celebrateTimer -= dt;
-      this._physics(dt);
+      this._physics(dt * opts.slowMoFactor);
       if (this.ball && this.ball.y - this.ball.r > H) this.ball = null;
       if (this.celebrateTimer <= 0) {
         this.state = 'complete';
@@ -423,6 +433,7 @@
       if (Math.abs(ball.x - this.basketX) < bw / 2 + ball.r && ball.y + ball.r >= top && ball.y - ball.r <= bottom) {
         if (ball.vy > 0 && ball.y < BASKET_Y + 3) {
           if (this.state === 'flying') { this._catchBall(); return; }
+          if (this.state === 'celebrate') { this._catchBallCelebrate(); return; }
           ball.y = top - ball.r;
           ball.vy = -Math.abs(ball.vy) * 0.55;
         } else if (ball.vy < 0) {
@@ -452,6 +463,20 @@
       orangeLeft: this.orangeRemaining()
     });
     if (peg.orange) this.flash = 0.22;
+  };
+
+  PEGEngine.prototype._catchBallCelebrate = function () {
+    // Slow-motion finale: the ball falls into the basket for a big bonus.
+    // Ends the celebration and completes the level.
+    if (this.state !== 'celebrate') return;
+    var opts = this.opts;
+    this.lastShotWasCatch = true;
+    var bonus = opts.slowMoCatchScore;
+    this.points += bonus;
+    this.ball = null;
+    this.state = 'complete';
+    this.emit({ type: 'slowmoCatch', points: bonus, x: this.basketX, y: BASKET_Y });
+    this.emit({ type: 'complete', points: this.points, level: this.level });
   };
 
   PEGEngine.prototype._catchBall = function () {

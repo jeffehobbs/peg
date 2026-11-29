@@ -52,7 +52,7 @@ body {
 
 .hud {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;   /* one row, never wraps: #stage must never move */
   justify-content: space-between;
   gap: 6px;
   flex: 0 0 auto;
@@ -60,7 +60,8 @@ body {
 
 .hud-item {
   flex: 1 1 auto;
-  min-width: 74px;
+  min-width: 0;       /* shrink instead of growing the HUD row */
+  overflow: hidden;   /* clip overflowing content rather than push #stage */
   background: linear-gradient(180deg, #241344 0%, #180d31 100%);
   border: 1px solid var(--panel-edge);
   border-radius: 8px;
@@ -88,7 +89,7 @@ body {
 }
 
 .hud-value.orange { color: var(--neon-orange); text-shadow: 0 0 10px rgba(255, 159, 46, 0.75); }
-.hud-value.balls { color: var(--neon-green); letter-spacing: 1px; }
+.hud-value.balls { color: var(--neon-green); letter-spacing: 0px; }
 
 .stage {
   position: relative;

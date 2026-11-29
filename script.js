@@ -668,9 +668,8 @@
     setText(elBest, 'best', String(Math.max(best, engine.points)));
     setText(elLevel, 'level', String(engine.level));
     setText(elOrange, 'orange', String(engine.orangeRemaining()));
-    var ballsStr = '';
-    for (var k = 0; k < engine.ballsLeft; k++) ballsStr += '●';
-    setText(elBalls, 'balls', ballsStr);
+    // Compact fixed-width counter: never grows the HUD row (would push #stage)
+    setText(elBalls, 'balls', '● ×' + engine.ballsLeft);
   }
 
   // ---------- main loop ----------

@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='%236e3ff2'/%3E%3Ccircle cx='16' cy='16' r='6' fill='%23ff9f2e'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=20261129a">
 </head>
 <body>
   <div class="frame">
@@ -19,13 +19,14 @@
       <div class="hud-item"><span class="hud-label">BEST</span><span id="hud-best" class="hud-value">0</span></div>
       <div class="hud-item"><span class="hud-label">LEVEL</span><span id="hud-level" class="hud-value">1</span></div>
       <div class="hud-item"><span class="hud-label">ORANGE</span><span id="hud-orange" class="hud-value orange">25</span></div>
-      <div class="hud-item"><span class="hud-label">BALLS</span><span id="hud-balls" class="hud-value balls">●●●●●●●●●●</span></div>
+      <div class="hud-item"><span class="hud-label">BALLS</span><span id="hud-balls" class="hud-value balls">● ×10</span></div>
     </header>
 
     <main class="stage" id="stage">
       <canvas id="game" width="480" height="800" aria-label="PEG RUSH game board"></canvas>
 
       <div class="fever hidden" id="fever-banner"><span>EXTREME FEVER!</span></div>
+
 
       <div class="overlay" id="overlay-title">
         <div class="overlay-inner">
@@ -66,8 +67,8 @@
     </footer>
   </div>
 
-  <script src="engine.js"></script>
-  <script src="audio.js"></script>
-  <script src="script.js"></script>
+  <script src="engine.js?v=20261129a"></script>
+  <script src="audio.js?v=20261129a"></script>
+  <script src="script.js?v=20261129a"></script>
 </body>
 </html>

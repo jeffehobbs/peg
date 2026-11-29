@@ -24,3 +24,5 @@ Every level deals a **new arrangement of the 100 pegs** — a distinct layout ty
 **Controls:** drag anywhere on the board to aim, release to fire (quick tap fires straight down). `M` toggles music, `SFX`/`M` mute buttons toggle music/SFX, `RESTART` restarts the level.
 
 **Hosting:** this is a fully static site — it deploys to GitHub Pages as-is.
+
+**Cache-busting:** the stylesheet and scripts are referenced with a `?v=` query tag (e.g. `style.css?v=20261129a`). GitHub Pages and browsers cache same-URL assets, so **bump the `?v=` tag in `index.html`** (every asset + the CSS) whenever the assets change — otherwise changes can sit stale in the cache. Bumping the tag produces a fresh URL, which always fetches the current file.

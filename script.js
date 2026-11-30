@@ -79,7 +79,7 @@
   }
 
   // ---------- input ----------
-  var aim = { active: false, angle: Math.PI / 2, power: 0.6, startX: 0, startY: 0, dist: 0 };
+  var aim = { active: false, angle: Math.PI / 2, power: 0.6, startX: 0, startY: 0, dist: 0, moved: false };
 
   function toLogical(clientX, clientY) {
     var rect = canvas.getBoundingClientRect();
@@ -110,6 +110,7 @@
     aim.active = true;
     aim.startX = p.x; aim.startY = p.y;
     aim.dist = 0;
+    aim.moved = false;
     aim.angle = Math.PI / 2;
     aim.power = 0.6;
     e.preventDefault();
@@ -122,6 +123,10 @@
     aim.angle = a.angle;
     aim.power = a.power;
     aim.dist = a.dist;
+    // Any deliberate movement counts as an aim, no matter how short: a
+    // small drag pointing slightly off straight down fires the aimed angle.
+    var travel = Math.hypot(p.x - aim.startX, p.y - aim.startY);
+    if (travel > 3) aim.moved = true;
     e.preventDefault();
   });
 
@@ -130,10 +135,9 @@
     aim.active = false;
     if (cancel || engine.state !== 'ready') return;
     var p = toLogical(e.clientX, e.clientY);
-    var dragDist = Math.hypot(p.x - aim.startX, p.y - aim.startY);
     var angle, power;
-    if (dragDist < 6) {
-      // Genuine quick tap: fire straight down with a steady power
+    if (!aim.moved) {
+      // Genuine quick tap (no drag at all): fire straight down with a steady power
       angle = Math.PI / 2;
       power = 0.55;
     } else {

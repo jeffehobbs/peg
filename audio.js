@@ -153,23 +153,26 @@
         this._tone(1318, 0.12, 'triangle', 0.3);
         break;
       case 'clear':
+        var self = this;
         var seq = ['C5', 'E5', 'G5', 'C6', 'G5', 'C6'];
         for (i = 0; i < seq.length; i++) {
           (function (n, delay) {
-            setTimeout(function () { if (this.ctx) this._tone(note(n), 0.16, 'triangle', 0.32); }, delay);
+            setTimeout(function () { if (self.ctx) self._tone(note(n), 0.16, 'triangle', 0.32); }, delay);
           }).call(this, seq[i], i * 105);
         }
         break;
       case 'ultra':
+        var self = this;
         var seq2 = ['C5', 'E5', 'G5', 'C6', 'E6', 'G6', 'C7'];
         for (i = 0; i < seq2.length; i++) {
           (function (n, delay) {
-            setTimeout(function () { if (this.ctx) this._tone(note(n), 0.18, 'triangle', 0.3); }, delay);
+            setTimeout(function () { if (self.ctx) self._tone(note(n), 0.18, 'triangle', 0.3); }, delay);
           }).call(this, seq2[i], i * 90);
         }
         break;
       case 'odeToJoy':
         // Canonical melody, triangle wave, ~0.17s notes, held final notes.
+        var self = this;
         var seq4 = [
           ['E4', 0.17], ['E4', 0.17], ['F4', 0.17], ['G4', 0.17],
           ['G4', 0.17], ['F4', 0.17], ['E4', 0.17], ['D4', 0.17],
@@ -183,16 +186,17 @@
         var odeDelay = 0;
         for (i = 0; i < seq4.length; i++) {
           (function (n, dur, delay) {
-            setTimeout(function () { if (this.ctx) this._tone(note(n), dur, 'triangle', 0.32); }, delay);
+            setTimeout(function () { if (self.ctx) self._tone(note(n), dur, 'triangle', 0.32); }, delay);
           }).call(this, seq4[i][0], seq4[i][1], odeDelay);
           odeDelay += Math.round(seq4[i][1] * 1000) + 8;
         }
         break;
       case 'over':
+        var self = this;
         var seq3 = ['E4', 'C4', 'A3', 'F3'];
         for (i = 0; i < seq3.length; i++) {
           (function (n, delay) {
-            setTimeout(function () { if (this.ctx) this._tone(note(n), 0.3, 'sawtooth', 0.2); }, delay);
+            setTimeout(function () { if (self.ctx) self._tone(note(n), 0.3, 'sawtooth', 0.2); }, delay);
           }).call(this, seq3[i], i * 210);
         }
         break;

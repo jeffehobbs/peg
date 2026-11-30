@@ -303,6 +303,7 @@
         case 'levelComplete':
           audio.play('odeToJoy');
           audio.stopMusic();
+          hideFever();
           showSlowmoBanner();
           spawnFireworks();
           shake = Math.max(shake, ev.ultra ? 13 : 9);
@@ -337,6 +338,11 @@
     if (!elSlowmoBanner) return;
     elSlowmoBanner.classList.remove('show');
     elSlowmoBanner.classList.add('hidden');
+  }
+
+  function hideFever() {
+    elFever.classList.remove('show');
+    elFever.classList.add('hidden');
   }
 
   function showFever() {
@@ -656,7 +662,6 @@
     drawPegs(time);
     drawBasket();
     drawLauncher();
-    drawBall(engine.ball, engine.state === 'ready');
 
     // particles & texts
     for (var i = particles.length - 1; i >= 0; i--) {
@@ -690,6 +695,14 @@
       vg.addColorStop(1, 'rgba(6, 3, 18, 0.72)');
       ctx.fillStyle = vg;
       ctx.fillRect(0, 0, W, H);
+    }
+
+    // The ball is always drawn last (spotlight) so it stays bright in the
+    // dark celebration; the ghost launcher ball only in the ready state.
+    if (engine.ball) {
+      drawBall(engine.ball, false);
+    } else if (engine.state === 'ready') {
+      drawBall(null, true);
     }
 
     ctx.restore();

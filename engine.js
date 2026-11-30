@@ -33,7 +33,6 @@
   var MIN_SPEED = 430, MAX_SPEED = 1350;
   var COMBO_CAP = 10;
   var SLOW_MO_FACTOR = 0.28;       // physics/basket speed during the celebration
-  var CELEBRATE_DURATION = 7.5;    // real seconds of slow-motion fanfare
   var SLOW_MO_CATCH_SCORE = 2000;  // bonus for catching the ball during slow-mo
   var LAYOUT_NAMES = ['grid', 'hex', 'arc', 'diagonal', 'wave', 'diamond', 'triangle'];
 
@@ -165,7 +164,6 @@
       blueScore: 100,
       orangeScore: 250,
       slowMoFactor: SLOW_MO_FACTOR,
-      celebrateDuration: CELEBRATE_DURATION,
       slowMoCatchScore: SLOW_MO_CATCH_SCORE
     }, opts);
     this.points = 0;
@@ -225,7 +223,6 @@
     this.ballsLeft = opts.baseBalls;
     this.shotPegs = 0;
     this.flightTime = 0;
-    this.celebrateTimer = 0;
     this._events = [];
     this.flash = 0;
     this.lastShotWasCatch = false;
@@ -301,9 +298,7 @@
 
   PEGEngine.prototype._startCelebrate = function () {
     if (this.state === 'celebrate' || this.state === 'complete') return;
-    var opts = this.opts;
     this.state = 'celebrate';
-    this.celebrateTimer = opts.celebrateDuration;
     var ultra = this.pegsLeft() === 0;
     this.emit({ type: 'levelComplete', ultra: ultra, points: this.points });
   };
@@ -326,12 +321,12 @@
 
     if (this.state === 'celebrate') {
       // The fanfare runs in real time, but the ball and the basket move in slow motion.
-      this.celebrateTimer -= dt;
+      // Slow motion ends when the ball drops off the stage or is caught in the basket.
       this._physics(dt * opts.slowMoFactor);
+      if (this.state !== 'celebrate') return; // _catchBallCelebrate ended the celebration
       if (this.ball && this.ball.y - this.ball.r > H) this.ball = null;
-      if (this.celebrateTimer <= 0) {
+      if (this.ball == null) {
         this.state = 'complete';
-        this.ball = null;
         this.emit({ type: 'complete', points: this.points, level: this.level });
       }
       return;

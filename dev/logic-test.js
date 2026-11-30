@@ -30,11 +30,7 @@ function simulateUntilIdle(engine, maxSteps, dt) {
     steps++;
     if (engine.state === 'ready' || engine.state === 'over') return steps;
     if (engine.state === 'complete') return steps;
-    if (engine.state === 'celebrate') {
-      // let celebrate finish
-      if (engine.celebrateTimer <= 0) return steps;
-      continue;
-    }
+    // let celebrate finish (it exits naturally via 'complete')
     if (steps === maxSteps - 1) return steps;
   }
   return steps;
@@ -204,19 +200,24 @@ function celebrateStepper(e, maxSteps, dt) {
 }
 
 (function () {
-  // 7a. default celebrate duration is comfortably longer than 5 seconds
-  var e = new E({ seed: 7, gravity: 0, basketSpeed: 0 });
-  check('default celebrate duration >= 5s', e.opts.celebrateDuration >= 5,
-    'got ' + e.opts.celebrateDuration);
+  // 7a. the celebration ends when the ball drops off the stage
+  var e = new E({ seed: 7, gravity: 1300, basketSpeed: 0 });
+  e.basketX = 240; // basket away from the ball's fall line
+  e.ball = { x: 100, y: 700, vx: 0, vy: 100, r: 8, trail: [] };
+  var r = celebrateStepper(e, 4000, 1 / 60);
+  check('celebration ends when the ball drops off the stage', r.state === 'complete' && e.ball === null,
+    'state ' + r.state + ' ball ' + (e.ball ? 'alive' : 'dropped out') + ' over ' + r.steps + ' steps');
+  check('complete event emitted on ball exit', r.events.some(function (ev) { return ev.type === 'complete'; }));
+  check('no slowmoCatch on ball exit', !r.events.some(function (ev) { return ev.type === 'slowmoCatch'; }));
 
-  // 7b. the celebration runs in real time (timer not scaled) and completes
-  var e2 = new E({ seed: 7, gravity: 0, basketSpeed: 0 });
-  var r = celebrateStepper(e2, 4000, 1 / 60);
-  var seconds = r.steps / 60;
-  check('celebration lasts >= 5s of real time', seconds >= 5, seconds.toFixed(2) + 's over ' + r.steps + ' steps');
-  check('celebration ends as complete', r.state === 'complete', 'state ' + r.state);
-  check('complete event emitted on expiry', r.events.some(function (ev) { return ev.type === 'complete'; }));
-  check('no slowmoCatch on timer expiry', !r.events.some(function (ev) { return ev.type === 'slowmoCatch'; }));
+  // 7b. the celebration still ends immediately when the ball is already off the
+  // stage (e.g. the last orange was hit right as the ball fell out of bounds)
+  var e2 = new E({ seed: 7, gravity: 1300, basketSpeed: 0 });
+  e2.ball = null;
+  var r2 = celebrateStepper(e2, 100, 1 / 60);
+  check('celebration ends immediately when the ball is already off-stage', r2.state === 'complete',
+    'state ' + r2.state + ' after ' + r2.steps + ' steps');
+  check('complete event emitted', r2.events.some(function (ev) { return ev.type === 'complete'; }));
 
   // 7c. ball physics runs at slow-mo speed during the celebration
   var A = new E({ seed: 7, gravity: 1300, basketSpeed: 0 });

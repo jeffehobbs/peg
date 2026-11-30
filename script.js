@@ -17,6 +17,11 @@
   var particles = [];
   var texts = [];
   var shake = 0;
+  // Fireworks display state (slow-motion basket catch): the short fireworks
+  // display delays the end-of-level overlay so the catch can be celebrated.
+  var fireworksTimers = [];
+  var pendingClear = null;   // { token, points, level } — set while celebrating
+  var clearToken = 0;
 
   // Stars for background
   var stars = [];
@@ -167,12 +172,14 @@
   btnStart.addEventListener('click', function () {
     audio.ensure();
     audio.play('click');
+    clearFireworks();
     hideOverlay(overlayTitle);
     btnStart.blur();
   });
   btnNext.addEventListener('click', function () {
     audio.ensure();
     audio.play('click');
+    clearFireworks();
     hideSlowmoBanner();
     engine.nextLevel();
     hideOverlay(overlayClear);
@@ -181,6 +188,7 @@
   btnRetry.addEventListener('click', function () {
     audio.ensure();
     audio.play('click');
+    clearFireworks();
     engine.retryLevel();
     hideOverlay(overlayOver);
     btnRetry.blur();
@@ -201,6 +209,7 @@
   btnRestart.addEventListener('click', function () {
     audio.ensure();
     audio.play('click');
+    clearFireworks();
     hideSlowmoBanner();
     engine.reset(1, { fresh: true });
     hideOverlay(overlayTitle);
@@ -235,7 +244,7 @@
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
 
   // ---------- particles & texts ----------
-  function spawnParticles(x, y, color, count, speed, size) {
+  function spawnParticles(x, y, color, count, speed, size, square) {
     for (var i = 0; i < count; i++) {
       var a = Math.random() * Math.PI * 2;
       var v = speed * (0.3 + Math.random() * 0.9);
@@ -246,7 +255,10 @@
         life: 0.55 + Math.random() * 0.5,
         maxLife: 1,
         color: color,
-        size: size * (0.6 + Math.random() * 0.8)
+        size: size * (0.6 + Math.random() * 0.8),
+        shape: square ? 'square' : 'circle',
+        rot: Math.random() * Math.PI * 2,
+        vr: (Math.random() - 0.5) * 9
       });
     }
     if (particles.length > 380) particles.splice(0, particles.length - 380);
@@ -263,6 +275,56 @@
       var colors = ['#FFE45C', '#4FC3FF', '#FF9F2E', '#4DFFA6', '#FF6BD6'];
       spawnParticles(x, y, colors[i % colors.length], 34, 260, 3.4);
     }
+  }
+
+  // A short digital fireworks display: a series of timed neon bursts (square,
+  // rotating sparks with a bright core) celebrating a ball caught in the basket
+  // during the slow-motion finale.
+  function startFireworksDisplay() {
+    clearFireworks();
+    var token = clearToken;
+    var colors = ['#FFE45C', '#4FC3FF', '#FF9F2E', '#4DFFA6', '#FF6BD6', '#B26BFF'];
+    var bursts = 5;
+    for (var i = 0; i < bursts; i++) {
+      (function (i) {
+        var t = setTimeout(function () {
+          if (token !== clearToken) return; // cancelled (new game, etc.)
+          var x = 60 + Math.random() * (W - 120);
+          var y = 130 + Math.random() * 230;
+          var color = colors[i % colors.length];
+          spawnParticles(x, y, color, 38, 290, 3.6, true);
+          spawnParticles(x, y, '#FFFFFF', 8, 130, 2.2, true); // bright core sparkle
+          if (i === 0) shake = Math.max(shake, 7);
+        }, i * 240);
+        fireworksTimers.push(t);
+      })(i);
+    }
+  }
+
+  // Cancel every pending fireworks/completion timer and invalidate the token.
+  // Called whenever the game restarts, retries, or advances a level.
+  function clearFireworks() {
+    for (var i = 0; i < fireworksTimers.length; i++) clearTimeout(fireworksTimers[i]);
+    fireworksTimers = [];
+    pendingClear = null;
+    clearToken++;
+  }
+
+  // After the fireworks display finishes, show the end-of-level overlay.
+  function scheduleClearOverlay(points, level, ms) {
+    var token = clearToken;
+    var pc = { token: token, points: points, level: level };
+    pendingClear = pc;
+    var t = setTimeout(function () {
+      if (!pendingClear || pendingClear.token !== token) return;
+      fireworksTimers = [];
+      pendingClear = null;
+      hideSlowmoBanner();
+      if (audio.musicOn) audio.startMusic();
+      persistBest();
+      showClearOverlay(pc.points, pc.level);
+    }, ms);
+    fireworksTimers.push(t);
   }
 
   // ---------- events ----------
@@ -324,8 +386,13 @@
           audio.play('fever');
           spawnParticles(ev.x, ev.y - 6, '#4DFFA6', 26, 230, 3);
           addText(ev.x, ev.y - 64, '+' + ev.points + ' PTS!', '#4DFFA6', 24);
+          // Celebrate the slow-motion catch: a short fireworks display plays
+          // before the end-of-level overlay appears.
+          startFireworksDisplay();
+          scheduleClearOverlay(engine.points, engine.level, 1500);
           break;
         case 'complete':
+          if (pendingClear) break; // overlay is deferred by the fireworks display
           hideSlowmoBanner();
           if (audio.musicOn) audio.startMusic();
           persistBest();
@@ -627,9 +694,17 @@
       var p = particles[i];
       ctx.globalAlpha = clamp(p.life / p.maxLife, 0, 1);
       ctx.fillStyle = p.color;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-      ctx.fill();
+      if (p.shape === 'square') {
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot || 0);
+        ctx.fillRect(-p.size, -p.size, p.size * 2, p.size * 2);
+        ctx.restore();
+      } else {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
     ctx.globalAlpha = 1;
   }
@@ -684,6 +759,7 @@
       p.y += p.vy / 60;
       p.vy += 320 / 60;
       p.vx *= 0.985;
+      if (p.shape === 'square') p.rot = (p.rot || 0) + (p.vr || 0) / 60;
     }
     drawParticles();
     for (var j = texts.length - 1; j >= 0; j--) {

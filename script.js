@@ -168,6 +168,32 @@
   function showOverlay(el) { el.classList.remove('hidden'); }
   function hideOverlay(el) { el.classList.add('hidden'); }
 
+  // Splash screen: instructions + INSERT COIN start hidden and fade in on the
+  // first tap (click or Enter). The reveal is the point where the smooth
+  // intro music starts.
+  var splashRevealed = false;
+
+  function splashPending() {
+    return !splashRevealed && !overlayTitle.classList.contains('hidden');
+  }
+
+  function revealSplash() {
+    if (splashRevealed) return;
+    splashRevealed = true;
+    var reveal = document.getElementById('splash-reveal');
+    if (reveal) {
+      reveal.classList.add('show');
+      reveal.removeAttribute('aria-hidden');
+    }
+    var hint = document.getElementById('reveal-hint');
+    if (hint) hint.classList.add('hidden');
+    audio.ensure(); // start the intro music
+  }
+
+  overlayTitle.addEventListener('click', function () {
+    if (splashPending()) revealSplash();
+  });
+
   // ---------- buttons ----------
   btnStart.addEventListener('click', function () {
     audio.ensure();
@@ -196,18 +222,19 @@
   });
 
   btnMusic.addEventListener('click', function () {
-    audio.ensure();
+    if (!splashPending()) audio.ensure();
     audio.setMusic(!audio.musicOn);
     updateToggleButtons();
     btnMusic.blur();
   });
   btnSfx.addEventListener('click', function () {
-    audio.ensure();
+    if (!splashPending()) audio.ensure();
     audio.setSfx(!audio.sfxOn);
     updateToggleButtons();
     btnSfx.blur();
   });
   btnRestart.addEventListener('click', function () {
+    if (splashPending()) { revealSplash(); return; }
     audio.ensure();
     audio.play('click');
     audio.setTrack('game');
@@ -233,10 +260,9 @@
   }
   updateToggleButtons();
 
-  // Also unlock audio on first interaction anywhere
-  window.addEventListener('pointerdown', function () { audio.ensure(); }, { once: true });
   window.addEventListener('keydown', function (e) {
     if (e.key === 'Enter') {
+      if (splashPending()) { revealSplash(); return; }
       if (!overlayTitle.classList.contains('hidden')) btnStart.click();
       else if (!overlayOver.classList.contains('hidden')) btnRetry.click();
       else if (!overlayClear.classList.contains('hidden')) btnNext.click();

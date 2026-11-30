@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#170B31">
-  <link rel="manifest" href="manifest.webmanifest?v=20261130g">
+  <link rel="manifest" href="manifest.webmanifest?v=20261130h">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -15,8 +15,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='%236e3ff2'/%3E%3Ccircle cx='16' cy='16' r='6' fill='%23ff9f2e'/%3E%3C/svg%3E">
-  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=20261130g">
-  <link rel="stylesheet" href="style.css?v=20261130g">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=20261130h">
+  <link rel="stylesheet" href="style.css?v=20261130h">
 </head>
 <body>
   <div class="frame">
@@ -39,15 +39,18 @@
         <div class="overlay-inner">
           <h1 class="game-title">PEG</h1>
           <p class="tagline">ARCADE PEG-CLEARING</p>
-          <ul class="how">
-            <li><b>DRAG</b> to aim &nbsp;·&nbsp; <b>RELEASE</b> to fire</li>
-            <li>Clear the <span class="o">25 orange pegs</span> to finish the level</li>
-            <li>Bounce off the <span class="r">bumpers</span> to steer the ball</li>
-            <li>Catch the ball in the <span class="g">basket</span> to save it &amp; earn +500</li>
-          </ul>
-          <button class="big-btn" id="btn-start">INSERT COIN</button>
-          <p class="fine-print">10 balls per level &nbsp;·&nbsp; catching refunds the ball +1</p>
+          <div class="reveal" id="splash-reveal" aria-hidden="true">
+            <ul class="how">
+              <li><b>DRAG</b> to aim &nbsp;·&nbsp; <b>RELEASE</b> to fire</li>
+              <li>Clear the <span class="o">25 orange pegs</span> to finish the level</li>
+              <li>Bounce off the <span class="r">bumpers</span> to steer the ball</li>
+              <li>Catch the ball in the <span class="g">basket</span> to save it &amp; earn +500</li>
+            </ul>
+            <button class="big-btn" id="btn-start">INSERT COIN</button>
+            <p class="fine-print">10 balls per level &nbsp;·&nbsp; catching refunds the ball +1</p>
+          </div>
         </div>
+        <p class="reveal-hint" id="reveal-hint">TAP TO BEGIN</p>
       </div>
 
       <div class="overlay hidden" id="overlay-clear">
@@ -74,8 +77,8 @@
     </footer>
   </div>
 
-  <script src="engine.js?v=20261130g"></script>
-  <script src="audio.js?v=20261130g"></script>
-  <script src="script.js?v=20261130g"></script>
+  <script src="engine.js?v=20261130h"></script>
+  <script src="audio.js?v=20261130h"></script>
+  <script src="script.js?v=20261130h"></script>
 </body>
 </html>

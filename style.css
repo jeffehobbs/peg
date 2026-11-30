@@ -298,6 +298,48 @@ canvas {
 
 .fine-print { color: var(--dim); font-size: 7px; line-height: 1.8; margin: 14px 0 0; }
 
+/* Splash reveal: the instructions + INSERT COIN button start hidden (folded
+   up, transparent, non-interactive) and fade in the first time the user taps
+   the splash. The hint pulses until then. */
+.reveal {
+  max-height: 0;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(12px);
+  overflow: hidden;
+  pointer-events: none;
+  transition: max-height 0.45s ease, opacity 0.45s ease, transform 0.45s ease, visibility 0s 0.45s;
+}
+.reveal.show {
+  max-height: 460px;
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+  pointer-events: auto;
+  transition: max-height 0.45s ease, opacity 0.45s ease 0.06s, transform 0.45s ease, visibility 0s;
+}
+
+.reveal-hint {
+  position: absolute;
+  bottom: 7%;
+  left: 0;
+  right: 0;
+  margin: 0;
+  pointer-events: none;
+  color: var(--neon-blue);
+  font-size: 9px;
+  letter-spacing: 0.3em;
+  text-shadow: 0 0 12px rgba(79, 195, 255, 0.8);
+  animation: hint-pulse 1.5s ease-in-out infinite;
+  transition: opacity 0.35s ease, visibility 0s 0.35s;
+}
+.reveal-hint.hidden { opacity: 0; visibility: hidden; }
+
+@keyframes hint-pulse {
+  from { opacity: 0.45; }
+  to { opacity: 1; }
+}
+
 .overlay-title-clear {
   font-size: 22px;
   line-height: 1.4;

@@ -10,6 +10,8 @@ Every level deals a **new arrangement of the 100 pegs** — a distinct layout ty
 
 **Slow-motion finale:** clearing the last orange peg triggers a slow-motion celebration — physics and the basket crawl at 28 % speed while the ball keeps flying, the "Ode to Joy" fanfare plays, a "SLOW MOTION" banner and screen vignette appear, and the music pauses. Catch the ball in the basket during the celebration and you win a **+2000** bonus — the catch ends the celebration and the level. If the ball is not caught, the celebration ends when the ball drops off the bottom of the stage.
 
+**Splash screen:** on first load the game shows the title with a pulsing "TAP TO BEGIN" hint. The first tap (click or Enter) fades in the instructions and the INSERT COIN button and starts the calm intro track; INSERT COIN then switches the music to the game track. Splash-screen toggles (MUSIC/SFX) flip the flag only — no audio starts before the reveal.
+
 **Test:** `node dev/logic-test.js` runs the engine headless in Node. It checks board generation (exactly 100 pegs, 25 orange, no overlaps, all inside the board), an aimed shot removing a target orange peg, a shot under real gravity ending cleanly, the basket catch path (+1 ball refund), full orange clear → level complete, game over when balls run out, and the slow-motion celebration (ball-exit completion, slow-mo physics + basket scaling, basket catch bonus, ball-already-off-stage edge case). 32 checks, exits non-zero on any failure.
 
 **Files:**
@@ -17,7 +19,7 @@ Every level deals a **new arrangement of the 100 pegs** — a distinct layout ty
 | File | Role |
 |------|------|
 | `engine.js` | DOM-free physics + rules (`PEGEngine`): board gen, launcher, ball physics, peg/bumper/basket collision, scoring, level flow |
-| `audio.js` | `PEGAudio`: Web Audio SFX (launch, hit, bumper, catch, miss, level clear, Ode to Joy fanfare) + a chiptune loop |
+| `audio.js` | `PEGAudio`: Web Audio SFX (launch, hit, bumper, catch, miss, level clear, Ode to Joy fanfare) + two music loops: a calming "intro" track (splash screen) and a 140 BPM chiptune "game" track (gameplay) |
 | `script.js` | Canvas renderer + input: DPR-scaled canvas, drag-to-aim (release to fire) with quick-tap fire, HUD, particles, screen shake, fever + slow-mo banners, celebration vignette, overlays, localStorage best score |
 | `index.html` | HUD (score/best/level/orange/balls), canvas, fever + slow-mo banners, title/clear/game-over overlays, music/sfx/restart buttons |
 | `sw.js` | Offline service worker: network-first navigations + cache-first assets/fonts, versioned cache (bump together with `?v=`) |
@@ -40,4 +42,4 @@ Every level deals a **new arrangement of the 100 pegs** — a distinct layout ty
 
 Icons carry a `?v=` tag for the same cache-busting reason as the CSS/scripts; bump the tag whenever the icons change.
 
-**Cache-busting:** the stylesheet, scripts, icons and manifest are referenced with a `?v=` query tag (e.g. `style.css?v=20261130g`). GitHub Pages and browsers cache same-URL assets, so **bump the `?v=` tag in `index.html`** (every asset + the CSS) whenever the assets change — otherwise changes can sit stale in the cache. Bumping the tag produces a fresh URL, which always fetches the current file. **The service worker cache is versioned in lockstep:** `CACHE_NAME` at the top of `sw.js` must be bumped in the same commit — old caches are deleted on activate, so a stale shell can never linger.
+**Cache-busting:** the stylesheet, scripts, icons and manifest are referenced with a `?v=` query tag (e.g. `style.css?v=20261130h`). GitHub Pages and browsers cache same-URL assets, so **bump the `?v=` tag in `index.html`** (every asset + the CSS) whenever the assets change — otherwise changes can sit stale in the cache. Bumping the tag produces a fresh URL, which always fetches the current file. **The service worker cache is versioned in lockstep:** `CACHE_NAME` at the top of `sw.js` must be bumped in the same commit — old caches are deleted on activate, so a stale shell can never linger.

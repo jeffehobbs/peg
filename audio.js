@@ -20,17 +20,19 @@
     return 440 * Math.pow(2, (semis - 69) / 12);
   }
 
-  var LEAD_PATTERN = [
-    'C5','E5','G5','E5','C5','G5','E5','C5',
-    'F5','A5','C6','A5','F5','C5','A5','E5',
-    'G5','B5','D6','B5','G5','D6','B5','G5',
-    'F5','A5','C6','A5','F5','C6','A5','F5'
-  ];
-  var BASS_PATTERN = [
-    'C3','C3','G3','G3','C3','C3','E3','E3',
-    'F3','F3','A3','A3','F3','F3','C3','C3',
-    'G3','G3','B3','B3','G3','G3','D3','D3',
-    'F3','F3','A3','A3','F3','F3','G3','G3'
+  // The looping track: a smoother, calmer 117 BPM groove over the chord
+  // progression G6/9 - F#7#9 - F6/9 - E7#9 - Eb6/9 - D7#9. Each chord lasts
+  // four beats; the root is held in the bass while the upper tones bloom in a
+  // soft sustained pad with a gentle 8th-note arpeggio on top.
+  var MUSIC_BPM = 117;
+  var STEPS_PER_CHORD = 16; // 4 beats at 16th-note resolution
+  var CHORDS = [
+    { bass: 'G2',  upper: ['B4', 'E5', 'A5'] },          // G6/9
+    { bass: 'F#2', upper: ['A#4', 'C#5', 'E5', 'A5'] },   // F#7#9
+    { bass: 'F2',  upper: ['A4', 'D5', 'G5'] },            // F6/9
+    { bass: 'E2',  upper: ['G#4', 'B4', 'D5', 'G5'] },     // E7#9
+    { bass: 'Eb2', upper: ['G4', 'Bb4', 'C5', 'D5'] },     // Eb6/9
+    { bass: 'D2',  upper: ['F#4', 'A4', 'C5', 'F5'] }      // D7#9
   ];
 
   function PEGAudio() {
@@ -63,7 +65,7 @@
     this.master.gain.value = 0.9;
     this.master.connect(this.ctx.destination);
     this.musicGain = this.ctx.createGain();
-    this.musicGain.gain.value = 0.15;
+    this.musicGain.gain.value = 0.13;
     this.musicGain.connect(this.master);
     this.sfxGain = this.ctx.createGain();
     this.sfxGain.gain.value = 0.5;
@@ -222,34 +224,51 @@
 
   PEGAudio.prototype._schedule = function () {
     if (!this.ctx || !this.musicOn) return;
-    var stepDur = 60 / 140 / 4; // 16th at 140 BPM
+    var stepDur = 60 / MUSIC_BPM / 4; // 16th at 117 BPM
+    var loopSteps = STEPS_PER_CHORD * CHORDS.length;
     while (this._nextTime < this.ctx.currentTime + 0.28) {
-      var i = this._step % 32;
-      var lead = LEAD_PATTERN[i];
-      var bass = BASS_PATTERN[i];
+      var i = this._step % loopSteps;
+      var chord = CHORDS[Math.floor(i / STEPS_PER_CHORD)];
+      var stepInChord = i % STEPS_PER_CHORD;
       var ctx = this.ctx;
       var t = this._nextTime;
-      // lead
-      var losc = ctx.createOscillator();
-      var lg = ctx.createGain();
-      losc.type = 'triangle';
-      losc.frequency.value = note(lead);
-      lg.gain.setValueAtTime(0.0001, t);
-      lg.gain.exponentialRampToValueAtTime(0.5, t + 0.015);
-      lg.gain.exponentialRampToValueAtTime(0.001, t + stepDur * 0.95);
-      losc.connect(lg); lg.connect(this.musicGain);
-      losc.start(t); losc.stop(t + stepDur);
-      // bass (play on every other step, octave down feels fuller)
-      if (i % 2 === 0) {
+      // chord start: hold the root in the bass and bloom the pad
+      if (stepInChord === 0) {
         var bsc = ctx.createOscillator();
         var bg = ctx.createGain();
-        bsc.type = 'square';
-        bsc.frequency.value = note(bass) / 1;
+        bsc.type = 'sine';
+        bsc.frequency.setValueAtTime(note(chord.bass), t);
         bg.gain.setValueAtTime(0.0001, t);
-        bg.gain.exponentialRampToValueAtTime(0.32, t + 0.02);
-        bg.gain.exponentialRampToValueAtTime(0.001, t + stepDur * 1.9);
+        bg.gain.linearRampToValueAtTime(0.32, t + 0.09);
+        bg.gain.setValueAtTime(0.32, t + stepDur * 9);
+        bg.gain.exponentialRampToValueAtTime(0.001, t + stepDur * 15);
         bsc.connect(bg); bg.connect(this.musicGain);
-        bsc.start(t); bsc.stop(t + stepDur * 2);
+        bsc.start(t); bsc.stop(t + stepDur * 15.2);
+        for (var k = 0; k < chord.upper.length; k++) {
+          var p = ctx.createOscillator();
+          var pg = ctx.createGain();
+          p.type = 'sine';
+          p.frequency.setValueAtTime(note(chord.upper[k]), t);
+          pg.gain.setValueAtTime(0.0001, t);
+          pg.gain.linearRampToValueAtTime(0.085, t + 0.24);
+          pg.gain.setValueAtTime(0.085, t + stepDur * 8);
+          pg.gain.linearRampToValueAtTime(0.0001, t + stepDur * 16);
+          p.connect(pg); pg.connect(this.musicGain);
+          p.start(t); p.stop(t + stepDur * 16.2);
+        }
+      }
+      // gentle 8th-note arpeggio of the chord's upper tones
+      if (stepInChord % 2 === 0) {
+        var idx = Math.floor(stepInChord / 2) % chord.upper.length;
+        var a = ctx.createOscillator();
+        var ag = ctx.createGain();
+        a.type = 'triangle';
+        a.frequency.setValueAtTime(note(chord.upper[idx]), t);
+        ag.gain.setValueAtTime(0.0001, t);
+        ag.gain.exponentialRampToValueAtTime(0.15, t + 0.025);
+        ag.gain.exponentialRampToValueAtTime(0.001, t + stepDur * 1.7);
+        a.connect(ag); ag.connect(this.musicGain);
+        a.start(t); a.stop(t + stepDur * 1.9);
       }
       this._nextTime += stepDur;
       this._step += 1;

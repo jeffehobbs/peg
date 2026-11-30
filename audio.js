@@ -1,5 +1,5 @@
 /*
- * PEG RUSH - synthesized sound effects + music (Web Audio, no assets)
+ * PEG - synthesized sound effects + music (Web Audio, no assets)
  * UMD: browser global PEGAudio / Node module.
  */
 (function (root, factory) {

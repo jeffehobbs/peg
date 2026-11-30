@@ -1,4 +1,4 @@
-# PEG RUSH
+# PEG
 
 A bright, physics-based arcade peg-clearing game (a Peggle-style homage) for the browser — no build step, no dependencies, no assets. Everything is drawn on a canvas and synthesized with Web Audio.
 
@@ -8,9 +8,9 @@ Open `index.html` (or serve this folder) and play. The only network request is t
 
 Every level deals a **new arrangement of the 100 pegs** — a distinct layout type picked per level: **grid**, **hexagonal** (honeycomb), **arc**, **diagonal**, **wave**, **diamond** and **triangle** (with peak widths capped so the field stays inside the side bumpers), each with random spacing, offset and per-peg jitter. The ball stays in play for the whole shot: it disappears only when it falls past the bottom of the playing area, or when the basket catches it.
 
-**Slow-motion finale:** clearing the last orange peg triggers a ~7.5 s slow-motion celebration — physics and the basket crawl at 28 % speed while the ball keeps flying, the "Ode to Joy" fanfare plays, a "SLOW MOTION" banner and screen vignette appear, and the music pauses. Catch the ball in the basket during the fanfare and you win a **+2000** bonus — the catch ends the celebration and the level. If the ball is not caught, the fanfare runs out and the level completes normally.
+**Slow-motion finale:** clearing the last orange peg triggers a slow-motion celebration — physics and the basket crawl at 28 % speed while the ball keeps flying, the "Ode to Joy" fanfare plays, a "SLOW MOTION" banner and screen vignette appear, and the music pauses. Catch the ball in the basket during the celebration and you win a **+2000** bonus — the catch ends the celebration and the level. If the ball is not caught, the celebration ends when the ball drops off the bottom of the stage.
 
-**Test:** `node dev/logic-test.js` runs the engine headless in Node. It checks board generation (exactly 100 pegs, 25 orange, no overlaps, all inside the board), an aimed shot removing a target orange peg, a shot under real gravity ending cleanly, the basket catch path (+1 ball refund), full orange clear → level complete, game over when balls run out, and the slow-motion celebration (real-time duration, slow-mo physics + basket scaling, basket catch bonus, timer expiry). 32 checks, exits non-zero on any failure.
+**Test:** `node dev/logic-test.js` runs the engine headless in Node. It checks board generation (exactly 100 pegs, 25 orange, no overlaps, all inside the board), an aimed shot removing a target orange peg, a shot under real gravity ending cleanly, the basket catch path (+1 ball refund), full orange clear → level complete, game over when balls run out, and the slow-motion celebration (ball-exit completion, slow-mo physics + basket scaling, basket catch bonus, ball-already-off-stage edge case). 32 checks, exits non-zero on any failure.
 
 **Files:**
 

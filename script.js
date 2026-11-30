@@ -1,5 +1,5 @@
 /*
- * PEG RUSH - renderer, input and game loop (browser)
+ * PEG - renderer, input and game loop (browser)
  * Requires engine.js (PEGEngine) and audio.js (PEGAudio) as globals.
  */
 (function () {
@@ -51,8 +51,16 @@
   var btnSfx = document.getElementById('btn-sfx');
   var btnRestart = document.getElementById('btn-restart');
 
+  function loadStored(key, legacyKey) {
+    try {
+      var v = localStorage.getItem(key);
+      if (v === null && legacyKey) v = localStorage.getItem(legacyKey);
+      return v;
+    } catch (e) { return null; }
+  }
+
   var best = 0;
-  try { best = parseInt(localStorage.getItem('peg-rush-best'), 10) || 0; } catch (e) {}
+  try { best = parseInt(loadStored('peg-best', 'peg-rush-best'), 10) || 0; } catch (e) {}
 
   var hudCache = {};
 
@@ -66,7 +74,7 @@
   function persistBest() {
     if (engine.points > best) {
       best = engine.points;
-      try { localStorage.setItem('peg-rush-best', String(best)); } catch (e) {}
+      try { localStorage.setItem('peg-best', String(best)); } catch (e) {}
     }
   }
 
@@ -197,16 +205,16 @@
     btnRestart.blur();
   });
 
-  try { audio.musicOn = localStorage.getItem('peg-rush-music') !== 'off'; } catch (e) {}
-  try { audio.sfxOn = localStorage.getItem('peg-rush-sfx') !== 'off'; } catch (e) {}
+  try { audio.musicOn = loadStored('peg-music', 'peg-rush-music') !== 'off'; } catch (e) {}
+  try { audio.sfxOn = loadStored('peg-sfx', 'peg-rush-sfx') !== 'off'; } catch (e) {}
   if (!audio.musicOn) audio.setMusic(false);
   if (!audio.sfxOn) audio.setSfx(false);
 
   function updateToggleButtons() {
     btnMusic.textContent = audio.musicOn ? 'MUSIC: ON' : 'MUSIC: OFF';
     btnSfx.textContent = audio.sfxOn ? 'SFX: ON' : 'SFX: OFF';
-    try { localStorage.setItem('peg-rush-music', audio.musicOn ? 'on' : 'off'); } catch (e) {}
-    try { localStorage.setItem('peg-rush-sfx', audio.sfxOn ? 'on' : 'off'); } catch (e) {}
+    try { localStorage.setItem('peg-music', audio.musicOn ? 'on' : 'off'); } catch (e) {}
+    try { localStorage.setItem('peg-sfx', audio.sfxOn ? 'on' : 'off'); } catch (e) {}
   }
   updateToggleButtons();
 

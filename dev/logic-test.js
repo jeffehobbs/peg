@@ -1,5 +1,5 @@
 /*
- * PEG RUSH - headless logic tests.
+ * PEG - headless logic tests.
  * Run:  node dev/logic-test.js
  * Exercises the engine module: board generation, aimed shots,
  * catching the ball, level completion and game over.
@@ -50,7 +50,7 @@ function fireAtPeg(engine, peg, power) {
   if (!fired) throw new Error('could not fire (state ' + engine.state + ')');
 }
 
-console.log('\nPEG RUSH - logic test\n');
+console.log('\nPEG - logic test\n');
 
 // ---- 1. board generation ----
 (function () {

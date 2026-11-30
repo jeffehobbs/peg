@@ -172,6 +172,7 @@
   btnStart.addEventListener('click', function () {
     audio.ensure();
     audio.play('click');
+    audio.setTrack('game');
     clearFireworks();
     hideOverlay(overlayTitle);
     btnStart.blur();
@@ -209,6 +210,7 @@
   btnRestart.addEventListener('click', function () {
     audio.ensure();
     audio.play('click');
+    audio.setTrack('game');
     clearFireworks();
     hideSlowmoBanner();
     engine.reset(1, { fresh: true });

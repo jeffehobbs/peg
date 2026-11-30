@@ -20,19 +20,36 @@
     return 440 * Math.pow(2, (semis - 69) / 12);
   }
 
-  // The looping track: a smoother, calmer 117 BPM groove over the chord
+  // The intro track: a smoother, calmer 117 BPM groove over the chord
   // progression G6/9 - F#7#9 - F6/9 - E7#9 - Eb6/9 - D7#9. Each chord lasts
   // four beats; the root is held in the bass while the upper tones bloom in a
-  // soft sustained pad with a gentle 8th-note arpeggio on top.
-  var MUSIC_BPM = 117;
-  var STEPS_PER_CHORD = 16; // 4 beats at 16th-note resolution
-  var CHORDS = [
+  // soft sustained pad with a gentle 8th-note arpeggio on top. This is the
+  // music for the intro/splash screen.
+  var INTRO_MUSIC_BPM = 117;
+  var INTRO_STEPS_PER_CHORD = 16; // 4 beats at 16th-note resolution
+  var INTRO_CHORDS = [
     { bass: 'G2',  upper: ['B4', 'E5', 'A5'] },          // G6/9
     { bass: 'F#2', upper: ['A#4', 'C#5', 'E5', 'A5'] },   // F#7#9
     { bass: 'F2',  upper: ['A4', 'D5', 'G5'] },            // F6/9
     { bass: 'E2',  upper: ['G#4', 'B4', 'D5', 'G5'] },     // E7#9
     { bass: 'Eb2', upper: ['G4', 'Bb4', 'C5', 'D5'] },     // Eb6/9
     { bass: 'D2',  upper: ['F#4', 'A4', 'C5', 'F5'] }      // D7#9
+  ];
+
+  // The game track: the original 140 BPM chiptune loop (16th-note lead with a
+  // square-wave bass). This is the music during gameplay.
+  var GAME_MUSIC_BPM = 140;
+  var LEAD_PATTERN = [
+    'C5','E5','G5','E5','C5','G5','E5','C5',
+    'F5','A5','C6','A5','F5','C5','A5','E5',
+    'G5','B5','D6','B5','G5','D6','B5','G5',
+    'F5','A5','C6','A5','F5','C6','A5','F5'
+  ];
+  var BASS_PATTERN = [
+    'C3','C3','G3','G3','C3','C3','E3','E3',
+    'F3','F3','A3','A3','F3','F3','C3','C3',
+    'G3','G3','B3','B3','G3','G3','D3','D3',
+    'F3','F3','A3','A3','F3','F3','G3','G3'
   ];
 
   function PEGAudio() {
@@ -45,6 +62,7 @@
     this._timer = null;
     this._step = 0;
     this._nextTime = 0;
+    this._track = 'intro'; // 'intro' (splash) or 'game' (gameplay)
   }
 
   PEGAudio.prototype.ensure = function () {
@@ -65,7 +83,7 @@
     this.master.gain.value = 0.9;
     this.master.connect(this.ctx.destination);
     this.musicGain = this.ctx.createGain();
-    this.musicGain.gain.value = 0.13;
+    this.musicGain.gain.value = this._track === 'game' ? 0.15 : 0.13;
     this.musicGain.connect(this.master);
     this.sfxGain = this.ctx.createGain();
     this.sfxGain.gain.value = 0.5;
@@ -81,6 +99,20 @@
   };
 
   PEGAudio.prototype.setSfx = function (on) { this.sfxOn = on; };
+
+  // Switch the looping track ('intro' = splash screen, 'game' = gameplay).
+  // Restarts the scheduler from step 0 when music is currently playing.
+  PEGAudio.prototype.setTrack = function (track) {
+    if (track !== 'intro' && track !== 'game') return false;
+    if (this._track === track) return true;
+    this._track = track;
+    if (this.musicGain) this.musicGain.gain.value = track === 'game' ? 0.15 : 0.13;
+    if (this._timer) {
+      this.stopMusic();
+      if (this.musicOn) this.startMusic();
+    }
+    return true;
+  };
 
   PEGAudio.prototype._tone = function (freq, dur, type, gain, dest, slideTo) {
     var ctx = this.ctx;
@@ -224,13 +256,15 @@
 
   PEGAudio.prototype._schedule = function () {
     if (!this.ctx || !this.musicOn) return;
-    var stepDur = 60 / MUSIC_BPM / 4; // 16th at 117 BPM
-    var loopSteps = STEPS_PER_CHORD * CHORDS.length;
-    while (this._nextTime < this.ctx.currentTime + 0.28) {
+    var ctx = this.ctx;
+    if (this._track === 'game') return this._scheduleGame();
+
+    var stepDur = 60 / INTRO_MUSIC_BPM / 4; // 16th at 117 BPM
+    var loopSteps = INTRO_STEPS_PER_CHORD * INTRO_CHORDS.length;
+    while (this._nextTime < ctx.currentTime + 0.28) {
       var i = this._step % loopSteps;
-      var chord = CHORDS[Math.floor(i / STEPS_PER_CHORD)];
-      var stepInChord = i % STEPS_PER_CHORD;
-      var ctx = this.ctx;
+      var chord = INTRO_CHORDS[Math.floor(i / INTRO_STEPS_PER_CHORD)];
+      var stepInChord = i % INTRO_STEPS_PER_CHORD;
       var t = this._nextTime;
       // chord start: hold the root in the bass and bloom the pad
       if (stepInChord === 0) {
@@ -269,6 +303,43 @@
         ag.gain.exponentialRampToValueAtTime(0.001, t + stepDur * 1.7);
         a.connect(ag); ag.connect(this.musicGain);
         a.start(t); a.stop(t + stepDur * 1.9);
+      }
+      this._nextTime += stepDur;
+      this._step += 1;
+    }
+  };
+
+  // The game track scheduler: a 140 BPM chiptune loop — 16th-note triangle
+  // lead with a square-wave bass on every other step.
+  PEGAudio.prototype._scheduleGame = function () {
+    var ctx = this.ctx;
+    var stepDur = 60 / GAME_MUSIC_BPM / 4; // 16th at 140 BPM
+    while (this._nextTime < ctx.currentTime + 0.28) {
+      var i = this._step % 32;
+      var lead = LEAD_PATTERN[i];
+      var bass = BASS_PATTERN[i];
+      var t = this._nextTime;
+      // lead
+      var losc = ctx.createOscillator();
+      var lg = ctx.createGain();
+      losc.type = 'triangle';
+      losc.frequency.value = note(lead);
+      lg.gain.setValueAtTime(0.0001, t);
+      lg.gain.exponentialRampToValueAtTime(0.5, t + 0.015);
+      lg.gain.exponentialRampToValueAtTime(0.001, t + stepDur * 0.95);
+      losc.connect(lg); lg.connect(this.musicGain);
+      losc.start(t); losc.stop(t + stepDur);
+      // bass (play on every other step, octave down feels fuller)
+      if (i % 2 === 0) {
+        var bsc = ctx.createOscillator();
+        var bg = ctx.createGain();
+        bsc.type = 'square';
+        bsc.frequency.value = note(bass);
+        bg.gain.setValueAtTime(0.0001, t);
+        bg.gain.exponentialRampToValueAtTime(0.32, t + 0.02);
+        bg.gain.exponentialRampToValueAtTime(0.001, t + stepDur * 1.9);
+        bsc.connect(bg); bg.connect(this.musicGain);
+        bsc.start(t); bsc.stop(t + stepDur * 2);
       }
       this._nextTime += stepDur;
       this._step += 1;

@@ -20,6 +20,7 @@ Every level deals a **new arrangement of the 100 pegs** — a distinct layout ty
 | `audio.js` | `PEGAudio`: Web Audio SFX (launch, hit, bumper, catch, miss, level clear, Ode to Joy fanfare) + a chiptune loop |
 | `script.js` | Canvas renderer + input: DPR-scaled canvas, drag-to-aim (release to fire) with quick-tap fire, HUD, particles, screen shake, fever + slow-mo banners, celebration vignette, overlays, localStorage best score |
 | `index.html` | HUD (score/best/level/orange/balls), canvas, fever + slow-mo banners, title/clear/game-over overlays, music/sfx/restart buttons |
+| `sw.js` | Offline service worker: network-first navigations + cache-first assets/fonts, versioned cache (bump together with `?v=`) |
 | `style.css` | Neon arcade theme; responsive frame (max-width 480px, `100dvh`, phone/tablet media queries, safe-area padding) |
 | `manifest.webmanifest` | Web app manifest (name, icons, `display: standalone`, portrait) for Chrome/Android install |
 | `icon-192.png` / `icon-512.png` | App icons (Chrome/Android, "any" purpose) |
@@ -35,6 +36,8 @@ Every level deals a **new arrangement of the 100 pegs** — a distinct layout ty
 - **Chrome / Android:** open the site, then **Install app** / menu → **Add to Chrome** — the web app manifest (`manifest.webmanifest`) declares the name, icons, portrait orientation and `standalone` display, served over HTTPS by GitHub Pages.
 - **iOS Safari:** open the site and tap **Share → Add to Home Screen** — the `apple-touch-icon.png` (180×180) and `apple-mobile-web-app-capable`/`apple-mobile-web-app-status-bar-style` meta tags turn it into a standalone full-screen app.
 
-No service worker is used (yet) — the game stays a "just works on the web" static site, so it needs network access for the Google Fonts (falls back to monospace without it) and there is no offline support. Icons carry a `?v=` tag for the same cache-busting reason as the CSS/scripts; bump the tag whenever the icons change.
+**Offline:** a service worker (`sw.js`) makes the game work offline — navigations are network-first with the cached page as fallback, everything else (CSS/JS/manifest/icons/Google Fonts) is cache-first, and stale caches are pruned on activate. The fonts are cached too, so the game is fully playable offline (including the Press Start 2P font).
 
-**Cache-busting:** the stylesheet and scripts are referenced with a `?v=` query tag (e.g. `style.css?v=20261130b`). GitHub Pages and browsers cache same-URL assets, so **bump the `?v=` tag in `index.html`** (every asset + the CSS) whenever the assets change — otherwise changes can sit stale in the cache. Bumping the tag produces a fresh URL, which always fetches the current file.
+Icons carry a `?v=` tag for the same cache-busting reason as the CSS/scripts; bump the tag whenever the icons change.
+
+**Cache-busting:** the stylesheet, scripts, icons and manifest are referenced with a `?v=` query tag (e.g. `style.css?v=20261130c`). GitHub Pages and browsers cache same-URL assets, so **bump the `?v=` tag in `index.html`** (every asset + the CSS) whenever the assets change — otherwise changes can sit stale in the cache. Bumping the tag produces a fresh URL, which always fetches the current file. **The service worker cache is versioned in lockstep:** `CACHE_NAME` at the top of `sw.js` must be bumped in the same commit — old caches are deleted on activate, so a stale shell can never linger.

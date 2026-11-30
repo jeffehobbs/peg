@@ -763,4 +763,12 @@
     lastFrameTime = now;
     requestAnimationFrame(frame);
   });
+
+  // Offline support: register the service worker (no-op on file:// and
+  // older browsers). It caches the app shell + fonts for offline play.
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js').catch(function () {});
+    });
+  }
 })();

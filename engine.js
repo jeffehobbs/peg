@@ -1,6 +1,6 @@
 /*
  * PEG - game engine (DOM-free, UMD)
- * Physics and rules for a peg-clearing arcade game.
+ * Physics and rules for an arcade pachinko action game.
  * 100 pegs in a 10x10 field; 25 are orange at level start.
  * Launcher at top center; ball fired with an aim angle + power.
  * Basket moves left-right at the bottom (catch = refund + bonus ball).

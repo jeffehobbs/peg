@@ -1,6 +1,6 @@
 # PEG
 
-A bright, physics-based arcade peg-clearing game (a Peggle-style homage) for the browser — no build step, no dependencies, no assets. Everything is drawn on a canvas and synthesized with Web Audio.
+A bright, physics-based arcade pachinko action (a Peggle-style homage) for the browser — no build step, no dependencies, no assets. Everything is drawn on a canvas and synthesized with Web Audio.
 
 Open `index.html` (or serve this folder) and play. The only network request is the Google Fonts "Press Start 2P" font, and the page falls back to a monospace font without it.
 
@@ -46,4 +46,4 @@ Every level deals a **new arrangement of the 100 pegs** — a distinct layout ty
 
 Icons carry a `?v=` tag for the same cache-busting reason as the CSS/scripts; bump the tag whenever the icons change.
 
-**Cache-busting:** the stylesheet, scripts, icons and manifest are referenced with a `?v=` query tag (e.g. `style.css?v=20261130k`). GitHub Pages and browsers cache same-URL assets, so **bump the `?v=` tag in `index.html`** (every asset + the CSS) whenever the assets change — otherwise changes can sit stale in the cache. Bumping the tag produces a fresh URL, which always fetches the current file. **The service worker cache is versioned in lockstep:** `CACHE_NAME` at the top of `sw.js` must be bumped in the same commit — old caches are deleted on activate, so a stale shell can never linger.
+**Cache-busting:** the stylesheet, scripts, icons and manifest are referenced with a `?v=` query tag (e.g. `style.css?v=20261130l`). GitHub Pages and browsers cache same-URL assets, so **bump the `?v=` tag in `index.html`** (every asset + the CSS) whenever the assets change — otherwise changes can sit stale in the cache. Bumping the tag produces a fresh URL, which always fetches the current file. **The service worker cache is versioned in lockstep:** `CACHE_NAME` at the top of `sw.js` must be bumped in the same commit — old caches are deleted on activate, so a stale shell can never linger.

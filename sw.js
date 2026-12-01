@@ -14,21 +14,21 @@
  */
 'use strict';
 
-const CACHE_NAME = 'peg-shell-20261130k';
+const CACHE_NAME = 'peg-shell-20261130l';
 
 const SHELL = [
   './',
   './index.html',
-  './style.css?v=20261130k',
-  './engine.js?v=20261130k',
-  './audio.js?v=20261130k',
-  './script.js?v=20261130k',
-  './manifest.webmanifest?v=20261130k',
-  './icon-192.png?v=20261130k',
-  './icon-512.png?v=20261130k',
-  './icon-maskable-512.png?v=20261130k',
-  './apple-touch-icon.png?v=20261130k',
-  './favicon.png?v=20261130k'
+  './style.css?v=20261130l',
+  './engine.js?v=20261130l',
+  './audio.js?v=20261130l',
+  './script.js?v=20261130l',
+  './manifest.webmanifest?v=20261130l',
+  './icon-192.png?v=20261130l',
+  './icon-512.png?v=20261130l',
+  './icon-maskable-512.png?v=20261130l',
+  './apple-touch-icon.png?v=20261130l',
+  './favicon.png?v=20261130l'
 ];
 
 const FONT_CSS_URL = 'https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap';

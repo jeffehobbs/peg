@@ -28,9 +28,13 @@ Every level deals a **new arrangement of the 100 pegs** — a distinct layout ty
 | `icon-192.png` / `icon-512.png` | App icons (Chrome/Android, "any" purpose) |
 | `icon-maskable-512.png` | Maskable app icon (Android safe zone) |
 | `apple-touch-icon.png` | 180×180 Apple touch icon for iOS home-screen install |
+| `favicon.png` | 48×48 browser-tab favicon |
+| `og-image.png` | 1024×1536 Open Graph / Twitter card image referenced by the `og:image` / `twitter:image` meta tags |
 | `dev/logic-test.js` | Headless engine tests |
 
 **Controls:** drag anywhere on the board to aim, release to fire (quick tap fires straight down). `M` toggles music, `SFX`/`M` mute buttons toggle music/SFX, `RESTART` restarts the level.
+
+**Social sharing:** the `<head>` carries Open Graph and Twitter Card meta tags (`og:image`/`twitter:image` → `og-image.png`, plus title/description/type/url), so link previews on chat apps, threads and search show the game artwork.
 
 **Hosting:** this is a fully static site — it deploys to GitHub Pages as-is.
 
@@ -42,4 +46,4 @@ Every level deals a **new arrangement of the 100 pegs** — a distinct layout ty
 
 Icons carry a `?v=` tag for the same cache-busting reason as the CSS/scripts; bump the tag whenever the icons change.
 
-**Cache-busting:** the stylesheet, scripts, icons and manifest are referenced with a `?v=` query tag (e.g. `style.css?v=20261130i`). GitHub Pages and browsers cache same-URL assets, so **bump the `?v=` tag in `index.html`** (every asset + the CSS) whenever the assets change — otherwise changes can sit stale in the cache. Bumping the tag produces a fresh URL, which always fetches the current file. **The service worker cache is versioned in lockstep:** `CACHE_NAME` at the top of `sw.js` must be bumped in the same commit — old caches are deleted on activate, so a stale shell can never linger.
+**Cache-busting:** the stylesheet, scripts, icons and manifest are referenced with a `?v=` query tag (e.g. `style.css?v=20261130j`). GitHub Pages and browsers cache same-URL assets, so **bump the `?v=` tag in `index.html`** (every asset + the CSS) whenever the assets change — otherwise changes can sit stale in the cache. Bumping the tag produces a fresh URL, which always fetches the current file. **The service worker cache is versioned in lockstep:** `CACHE_NAME` at the top of `sw.js` must be bumped in the same commit — old caches are deleted on activate, so a stale shell can never linger.

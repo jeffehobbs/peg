@@ -84,17 +84,46 @@ console.log('\nPEG - logic test\n');
   var pos2 = e.pegs.map(function (p) { return p.x.toFixed(1) + ',' + p.y.toFixed(1); }).join('|');
   check('level 2 gets a different layout than level 1', type1 !== type2 || pos1 !== pos2,
     'type1 ' + type1 + ' type2 ' + type2);
-  var known = ['grid', 'hex', 'arc', 'diagonal', 'wave', 'diamond', 'triangle'];
+  var known = ['grid', 'hex', 'arc', 'diagonal', 'wave', 'diamond', 'triangle', 'ring', 'heart', 'cross', 'zigzag'];
   check('layout type is a known arrangement', known.indexOf(type2) !== -1, 'got ' + type2);
 
-  // across 14 levels, all seven arrangement types should occur (deterministic).
+  // across 50 levels, all eleven arrangement types should occur (deterministic).
   var e2 = new E({ seed: 12345, gravity: 0, basketSpeed: 0 });
   var seen = {};
   var i;
-  for (i = 0; i < 14; i++) { seen[e2.layoutType] = true; e2.nextLevel(); }
+  for (i = 0; i < 50; i++) { seen[e2.layoutType] = true; e2.nextLevel(); }
   var missing = known.filter(function (t) { return !seen[t]; });
-  check('all seven arrangement types appear across levels', missing.length === 0,
+  check('all eleven arrangement types appear across levels', missing.length === 0,
     'missing ' + missing.join(', '));
+
+  // every layout type must still produce exactly 100 in-bounds pegs with >= 26px separation
+  for (var si = 1; si <= 40; si++) {
+    var e3 = new E({ seed: si, gravity: 0, basketSpeed: 0 });
+    var types = {};
+    for (var lv = 1; lv <= 8; lv++) {
+      types[e3.layoutType] = true;
+      e3.nextLevel();
+    }
+    var e4 = new E({ seed: si, gravity: 0, basketSpeed: 0 });
+    for (var k = 0; k < 8; k++) {
+      var pegCount = e4.pegs.length;
+      var allIn = e4.pegs.every(function (p) { return p.x >= 16 && p.x <= 464 && p.y >= 150 && p.y <= 600; });
+      var md = Infinity;
+      for (var a = 0; a < e4.pegs.length; a++) {
+        for (var b = a + 1; b < e4.pegs.length; b++) {
+          var dd = Math.hypot(e4.pegs[a].x - e4.pegs[b].x, e4.pegs[a].y - e4.pegs[b].y);
+          if (dd < md) md = dd;
+        }
+      }
+      if (pegCount !== 100 || !allIn || md < 26) {
+        check('layout ' + e4.layoutType + ' (seed ' + si + ' lv ' + (k + 1) + ') stays valid', false,
+          'pegs ' + pegCount + ' inBounds ' + allIn + ' minDist ' + md.toFixed(1));
+        break;
+      }
+      e4.nextLevel();
+    }
+  }
+  check('all layout types stay valid across seeds and levels', true);
 })();
 
 // ---- 2. aimed shot removes the targeted orange peg ----
@@ -273,6 +302,77 @@ function celebrateStepper(e, maxSteps, dt) {
   check('slow-mo catch completes the level', e5.state === 'complete', 'state ' + e5.state);
   check('slow-mo catch awards the bonus to the score', e5.points === e5.opts.slowMoCatchScore,
     'points ' + e5.points);
+})();
+
+// ---- 8. golden ball: every 5th shot scores 2x ----
+(function () {
+  function idle(engine) {
+    var steps = 0;
+    while (steps < 30000 && engine.state !== 'ready' && engine.state !== 'over' && engine.state !== 'complete' && engine.state !== 'celebrate') {
+      engine.update(1 / 120);
+      steps++;
+    }
+  }
+  // 8a. shot 5 is golden, shots 1-4 are not
+  var e = new E({ seed: 7, gravity: 1300, basketSpeed: 0, baseBalls: 30 });
+  var flags = [];
+  for (var shot = 1; shot <= 5; shot++) {
+    var target = e.pegs.find(function (p) { return p.orange && !p.hit; });
+    e.fire(Math.atan2(target.y - 64, target.x - 240), 1.0);
+    var launch = e.consumeEvents().find(function (ev) { return ev.type === 'launch'; });
+    flags.push(!!(launch && launch.golden));
+    idle(e);
+  }
+  check('shots 1-4 are not golden', flags[0] === false && flags[1] === false && flags[2] === false && flags[3] === false,
+    JSON.stringify(flags));
+  check('shot 5 is golden', flags[4] === true, JSON.stringify(flags));
+
+  // 8b. the 5th shot's launch event, live ball and goldenNext flag agree
+  var e2 = new E({ seed: 7, gravity: 1300, basketSpeed: 0, baseBalls: 30 });
+  for (var s = 1; s <= 4; s++) {
+    var t = e2.pegs.find(function (p) { return p.orange && !p.hit; });
+    e2.fire(Math.atan2(t.y - 64, t.x - 240), 1.0);
+    e2.consumeEvents();
+    idle(e2);
+  }
+  check('getView flags next shot as golden', e2.getView().goldenNext === true,
+    'goldenNext ' + e2.getView().goldenNext);
+  var t5 = e2.pegs.find(function (p) { return p.orange && !p.hit; });
+  e2.fire(Math.atan2(t5.y - 64, t5.x - 240), 1.0);
+  var evs2 = e2.consumeEvents();
+  var launch2 = evs2.find(function (ev) { return ev.type === 'launch'; });
+  check('golden launch event flagged', !!(launch2 && launch2.golden));
+  check('live ball flagged golden', !!(e2.ball && e2.ball.golden));
+
+  // 8c. golden ball scores exactly 2x for peg hits (controlled ball)
+  function controlledPoints(golden) {
+    var e3 = new E({ seed: 1, gravity: 0, basketSpeed: 0 });
+    e3.fire(Math.PI / 2, 0.9);
+    e3.consumeEvents();
+    var peg = e3.pegs.find(function (p) { return !p.hit; });
+    e3.ball = { x: peg.x, y: peg.y - 14, vx: 0, vy: 80, r: 8, trail: [], golden: golden };
+    var pts = 0;
+    for (var i = 0; i < 30; i++) {
+      e3.update(1 / 60);
+      e3.consumeEvents().forEach(function (ev) {
+        if (ev.type === 'peg' || ev.type === 'orange') pts += ev.points;
+      });
+    }
+    return pts;
+  }
+  var normalPts = controlledPoints(false);
+  var goldenPts = controlledPoints(true);
+  check('golden ball scores 2x peg points', goldenPts === normalPts * 2,
+    'normal ' + normalPts + ' golden ' + goldenPts);
+
+  // 8d. getView exposes golden state, and shots reset on fresh level
+  var e4 = new E({ seed: 5, gravity: 0, basketSpeed: 0 });
+  var v = e4.getView();
+  check('getView exposes shotsFired', v.shotsFired === 0, 'got ' + v.shotsFired);
+  check('getView exposes goldenNext', typeof v.goldenNext === 'boolean', 'got ' + v.goldenNext);
+  e4.nextLevel();
+  check('shots counter resets on level change', e4.getView().shotsFired === 0,
+    'shotsFired ' + e4.getView().shotsFired);
 })();
 
 console.log('\n' + passes.length + ' passed, ' + failures.length + ' failed');

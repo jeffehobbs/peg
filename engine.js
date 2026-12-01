@@ -34,7 +34,9 @@
   var COMBO_CAP = 10;
   var SLOW_MO_FACTOR = 0.28;       // physics/basket speed during the celebration
   var SLOW_MO_CATCH_SCORE = 2000;  // bonus for catching the ball during slow-mo
-  var LAYOUT_NAMES = ['grid', 'hex', 'arc', 'diagonal', 'wave', 'diamond', 'triangle'];
+  var LAYOUT_NAMES = ['grid', 'hex', 'arc', 'diagonal', 'wave', 'diamond', 'triangle', 'ring', 'heart', 'cross', 'zigzag'];
+  var GOLDEN_INTERVAL = 5;      // every 5th shot of a level is a golden ball
+  var GOLDEN_MULT = 2;          // golden-ball shots score 2x
 
   // Smooth per-row peg counts for the shape layouts (diamond / triangle).
   // Peak width <= 13 so the field stays inside the 52..428 x band.
@@ -45,6 +47,11 @@
     for (i = 0; i < n; i++) {
       if (shape === 'triangle') {
         w = 4 + 9 * (i + 1) / n;           // widening downward
+      } else if (shape === 'heart') {
+        w = 12.5 - 10 * ((i + 0.5) / n);    // wide at the top, tapering to a point
+      } else if (shape === 'cross') {
+        var d = Math.abs(i - (n - 1) / 2);
+        w = d <= 1.5 ? 3 : 1;               // wide middle band, narrow top/bottom bars
       } else {
         var d = Math.abs(i - (n - 1) / 2) / ((n - 1) / 2);   // 0 at center, 1 at edge
         w = 13 - 9 * Math.pow(d, 0.8);                        // peak 13, base 4
@@ -86,6 +93,64 @@
     var type = LAYOUT_NAMES[Math.floor(rng() * LAYOUT_NAMES.length)];
     var pegs = [];
     var r, c, x, y;
+    if (type === 'ring') {
+      // Concentric rings (a donut): 100 pegs spread over 4 rings.
+      var centerX = 240, centerY = 375;
+      var radii = [60, 100, 142, 182];
+      var counts = [12, 22, 30, 36];
+      for (var ri = 0; ri < radii.length; ri++) {
+        var ringOff = ri * 0.37;   // decorrelate ring angles
+        for (var ci = 0; ci < counts[ri]; ci++) {
+          var ang = ringOff + ci * Math.PI * 2 / counts[ri];
+          pegs.push({
+            x: clamp(centerX + radii[ri] * Math.sin(ang) + (rng() - 0.5) * 2, 52, 428),
+            y: clamp(centerY + radii[ri] * Math.cos(ang) + (rng() - 0.5) * 2, 150, 600)
+          });
+        }
+      }
+      return { type: type, pegs: pegs };
+    }
+    if (type === 'zigzag') {
+      // Columns zigzag vertically in a sawtooth band (triangular wave offset per column).
+      var SPX = 36 + rng() * 2;
+      var SPY = 32 + rng() * 2;
+      var maxRow = 9 * SPX;
+      var x0 = 62 + rng() * Math.max(1, 418 - maxRow - 62);
+      var y0 = 175 + rng() * 40;
+      var waveAmp = 16;
+      for (r = 0; r < 10; r++) {
+        for (c = 0; c < 10; c++) {
+          // triangular wave across columns: columns alternate +/- waveAmp
+          var y = y0 + r * SPY + ((c % 2 === 0) ? -waveAmp : waveAmp);
+          pegs.push({
+            x: clamp(x0 + c * SPX + (rng() - 0.5) * 2, 52, 428),
+            y: clamp(y + (rng() - 0.5) * 2, 150, 600)
+          });
+        }
+      }
+      return { type: type, pegs: pegs };
+    }
+    if (type === 'diamond' || type === 'triangle' || type === 'heart' || type === 'cross') {
+      // Shape silhouettes: per-row widths via rowWidths, then centered rows.
+      var widths = rowWidths(100, 10, type);
+      var maxW = Math.max.apply(null, widths);
+      var SPX2 = Math.min(38, 376 / Math.max(1, maxW - 1));
+      var SPY2 = 36 + rng() * 4;
+      var y0b = 150 + rng() * 80;
+      var cx = 240;
+      for (r = 0; r < 10; r++) {
+        var w = widths[r];
+        if (w < 1) continue;
+        var rowX0 = cx - ((w - 1) * SPX2) / 2;
+        for (c = 0; c < w; c++) {
+          pegs.push({
+            x: clamp(rowX0 + c * SPX2 + (rng() - 0.5) * 2, 52, 428),
+            y: clamp(y0b + r * SPY2 + (rng() - 0.5) * 2, 150, 600)
+          });
+        }
+      }
+      return { type: type, pegs: pegs };
+    }
     if (type !== 'diamond' && type !== 'triangle') {
       var SPX = 36 + rng() * 2;                 // column spacing 36..38
       var SPY = 32 + rng() * 2;                // row spacing 32..34
@@ -107,23 +172,6 @@
           pegs.push({
             x: clamp(x + (rng() - 0.5) * 2, 52, 428),
             y: clamp(y + (rng() - 0.5) * 2, 150, 600)
-          });
-        }
-      }
-    } else {
-      var widths = rowWidths(100, 10, type);
-      var maxW = Math.max.apply(null, widths);
-      var SPX2 = Math.min(38, 376 / Math.max(1, maxW - 1));
-      var SPY2 = 36 + rng() * 4;
-      var y0b = 150 + rng() * 80;
-      var cx = 240;
-      for (r = 0; r < 10; r++) {
-        var w = widths[r];
-        var rowX0 = cx - ((w - 1) * SPX2) / 2;
-        for (c = 0; c < w; c++) {
-          pegs.push({
-            x: clamp(rowX0 + c * SPX2 + (rng() - 0.5) * 2, 52, 428),
-            y: clamp(y0b + r * SPY2 + (rng() - 0.5) * 2, 150, 600)
           });
         }
       }
@@ -164,7 +212,9 @@
       blueScore: 100,
       orangeScore: 250,
       slowMoFactor: SLOW_MO_FACTOR,
-      slowMoCatchScore: SLOW_MO_CATCH_SCORE
+      slowMoCatchScore: SLOW_MO_CATCH_SCORE,
+      goldenInterval: GOLDEN_INTERVAL,
+      goldenMult: GOLDEN_MULT
     }, opts);
     this.points = 0;
     this.levelStartScore = 0;
@@ -226,6 +276,8 @@
     this._events = [];
     this.flash = 0;
     this.lastShotWasCatch = false;
+    this.shotsFired = 0;
+    this.goldenShot = false;
   };
 
   PEGEngine.prototype.retryLevel = function () {
@@ -265,6 +317,8 @@
     var opts = this.opts;
     power01 = clamp(power01 == null ? 0.6 : power01, 0, 1);
     this.ballsLeft -= 1;
+    this.shotsFired += 1;
+    this.goldenShot = (this.shotsFired % opts.goldenInterval === 0);
     var speed = opts.minSpeed + power01 * (opts.maxSpeed - opts.minSpeed);
     this.ball = {
       x: LAUNCHER.x + Math.cos(angle) * 20,
@@ -272,13 +326,14 @@
       vx: Math.cos(angle) * speed,
       vy: Math.sin(angle) * speed,
       r: BALL_R,
-      trail: []
+      trail: [],
+      golden: this.goldenShot
     };
     this.state = 'flying';
     this.shotPegs = 0;
     this.flightTime = 0;
     this.lastShotWasCatch = false;
-    this.emit({ type: 'launch', angle: angle, power: power01 });
+    this.emit({ type: 'launch', angle: angle, power: power01, golden: this.goldenShot });
     return true;
   };
 
@@ -448,7 +503,8 @@
     this.shotPegs += 1;
     var mult = Math.min(this.shotPegs, this.opts.comboCap);
     var base = peg.orange ? this.opts.orangeScore : this.opts.blueScore;
-    var pts = base * mult;
+    var golden = this.ball ? !!this.ball.golden : false;
+    var pts = base * mult * (golden ? this.opts.goldenMult : 1);
     this.points += pts;
     this.emit({
       type: peg.orange ? 'orange' : 'peg',
@@ -505,6 +561,9 @@
       orangeLeft: this.orangeRemaining(),
       pegsLeft: this.pegsLeft(),
       shotPegs: this.shotPegs,
+      shotsFired: this.shotsFired,
+      goldenNext: (this.shotsFired + 1) % this.opts.goldenInterval === 0,
+      goldenShot: this.goldenShot,
       flash: this.flash
     };
   };

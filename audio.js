@@ -53,6 +53,7 @@
   ];
 
   function PEGAudio() {
+    this._intensity = 0;
     this.ctx = null;
     this.master = null;
     this.musicGain = null;
@@ -152,20 +153,29 @@
     src.start(t);
   };
 
-  PEGAudio.prototype.play = function (name) {
+  PEGAudio.prototype.play = function (name, combo) {
     if (!this.ctx || !this.sfxOn) return;
     var i;
+    var c = typeof combo === 'number' ? combo : 0;
+    var pitch = Math.pow(1.055, Math.min(c, 12));  // rising pitch per combo hit
     switch (name) {
       case 'launch':
         this._tone(240, 0.18, 'sawtooth', 0.16, null, 560);
         this._noise(0.12, 0.12, 1800, 300);
         break;
       case 'peg':
-        this._tone(580 + Math.random() * 200, 0.08, 'triangle', 0.34);
+        this._tone((580 + Math.random() * 200) * pitch, 0.08, 'triangle', 0.34);
         break;
       case 'orange':
-        this._tone(880, 0.09, 'triangle', 0.34);
-        this._tone(1320, 0.13, 'triangle', 0.28);
+        this._tone(880 * pitch, 0.09, 'triangle', 0.34);
+        this._tone(1320 * pitch, 0.13, 'triangle', 0.28);
+        break;
+      case 'golden':
+        // Bright sparkle arpeggio for the golden ball launch.
+        this._tone(1318 * pitch, 0.09, 'triangle', 0.32);
+        this._tone(1568, 0.09, 'triangle', 0.28);
+        this._tone(2093, 0.14, 'triangle', 0.24);
+        this._noise(0.25, 0.1, 5200, 9000);
         break;
       case 'bumper':
         this._tone(215, 0.12, 'square', 0.3, null, 110);
@@ -311,9 +321,15 @@
 
   // The game track scheduler: a 140 BPM chiptune loop — 16th-note triangle
   // lead with a square-wave bass on every other step.
+  // Tension ramp: 0 (calmest) .. 1 (full intensity). Ramps the game-music
+  // tempo up from GAME_MUSIC_BPM by 45 BPM at full intensity.
+  PEGAudio.prototype.setIntensity = function (v) {
+    this._intensity = Math.max(0, Math.min(1, typeof v === 'number' ? v : 0));
+  };
+
   PEGAudio.prototype._scheduleGame = function () {
     var ctx = this.ctx;
-    var stepDur = 60 / GAME_MUSIC_BPM / 4; // 16th at 140 BPM
+    var stepDur = 60 / (GAME_MUSIC_BPM + this._intensity * 45) / 4; // 16th at ramping BPM
     while (this._nextTime < ctx.currentTime + 0.28) {
       var i = this._step % 32;
       var lead = LEAD_PATTERN[i];

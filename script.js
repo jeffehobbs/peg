@@ -199,6 +199,7 @@
     audio.ensure();
     audio.play('click');
     audio.setTrack('game');
+    if (audio.setIntensity) audio.setIntensity(0);
     clearFireworks();
     hideOverlay(overlayTitle);
     btnStart.blur();
@@ -206,6 +207,7 @@
   btnNext.addEventListener('click', function () {
     audio.ensure();
     audio.play('click');
+    if (audio.setIntensity) audio.setIntensity(0);
     clearFireworks();
     hideSlowmoBanner();
     engine.nextLevel();
@@ -215,6 +217,7 @@
   btnRetry.addEventListener('click', function () {
     audio.ensure();
     audio.play('click');
+    if (audio.setIntensity) audio.setIntensity(0);
     clearFireworks();
     engine.retryLevel();
     hideOverlay(overlayOver);
@@ -238,6 +241,7 @@
     audio.ensure();
     audio.play('click');
     audio.setTrack('game');
+    if (audio.setIntensity) audio.setIntensity(0);
     clearFireworks();
     hideSlowmoBanner();
     engine.reset(1, { fresh: true });
@@ -356,25 +360,46 @@
   }
 
   // ---------- events ----------
+  // Guarded haptics: no-op on browsers without Vibration API.
+  function vibrate(pattern) {
+    try {
+      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        navigator.vibrate(pattern);
+      }
+    } catch (e) {}
+  }
+
   function handleEvents(evs) {
     for (var i = 0; i < evs.length; i++) {
       var ev = evs[i];
       switch (ev.type) {
         case 'launch':
-          audio.play('launch');
-          var lx = engine.getView().launcher.x;
-          var ly = engine.getView().launcher.y;
-          spawnParticles(lx, ly, '#8CE9FF', 8, 170, 2.4);
+          if (ev.golden) {
+            audio.play('golden');
+            vibrate([40, 40, 40, 40, 90]);
+            var glx = engine.getView().launcher.x;
+            var gly = engine.getView().launcher.y;
+            spawnParticles(glx, gly, '#FFE45C', 16, 220, 3);
+            addText(glx, gly + 46, 'GOLDEN BALL! x2', '#FFE45C', 18);
+          } else {
+            audio.play('launch');
+            var lx = engine.getView().launcher.x;
+            var ly = engine.getView().launcher.y;
+            spawnParticles(lx, ly, '#8CE9FF', 8, 170, 2.4);
+          }
           aim.feverFired = false;
           break;
         case 'peg':
-          audio.play('peg');
+          audio.play('peg', ev.combo);
+          vibrate(8);
           spawnParticles(ev.peg.x, ev.peg.y, '#4FC3FF', 10, 190, 2.6);
           addText(ev.peg.x, ev.peg.y - 8, '+' + ev.points, '#BFEFFF', 13);
           if (engine.shotPegs > 1) addText(ev.peg.x + 18, ev.peg.y + 26, 'x' + ev.combo + ' COMBO', '#FFE45C', 13);
           break;
         case 'orange':
-          audio.play('orange');
+          audio.play('orange', ev.combo);
+          vibrate([12, 28, 18]);
+          if (audio.setIntensity) audio.setIntensity(1 - ev.orangeLeft / 25);
           shake = Math.max(shake, 8);
           spawnParticles(ev.peg.x, ev.peg.y, '#FF9F2E', 20, 250, 3.2);
           addText(ev.peg.x, ev.peg.y - 10, '+' + ev.points, '#FFD89B', 15);
@@ -396,6 +421,7 @@
           break;
         case 'catch':
           audio.play('catch');
+          vibrate([30, 40, 30]);
           spawnParticles(ev.x, ev.y - 6, '#4DFFA6', 22, 200, 2.6);
           addText(ev.x, ev.y - 34, '+500 CAUGHT!', '#4DFFA6', 17);
           break;
@@ -405,6 +431,7 @@
         case 'levelComplete':
           audio.play('odeToJoy');
           audio.stopMusic();
+          vibrate([60, 60, 60, 60, 120]);
           hideFever();
           showSlowmoBanner();
           spawnFireworks();
@@ -412,6 +439,7 @@
           break;
         case 'slowmoCatch':
           audio.play('fever');
+          vibrate([50, 50, 50, 50, 140]);
           spawnParticles(ev.x, ev.y - 6, '#4DFFA6', 26, 230, 3);
           addText(ev.x, ev.y - 64, '+' + ev.points + ' PTS!', '#4DFFA6', 24);
           // Celebrate the slow-motion catch: a short fireworks display plays
@@ -676,13 +704,17 @@
 
   function drawBall(ball, readyGlow) {
     ctx.save();
+    var golden = ball ? !!ball.golden : (engine.getView().goldenNext === true);
+    var mid = golden ? '#FFB300' : '#FFE45C';
+    var edge = golden ? '#FF8A00' : '#C78A1A';
+    var glow = golden ? '#FFD24D' : (readyGlow ? '#4DFFA6' : '#FFE45C');
     // trail
     if (ball && ball.trail && ball.trail.length > 1) {
       for (var i = 0; i < ball.trail.length; i++) {
         var t = ball.trail[i];
         var alpha = (i / ball.trail.length) * 0.38;
         ctx.globalAlpha = alpha;
-        ctx.fillStyle = '#FFE45C';
+        ctx.fillStyle = golden ? '#FFD24D' : '#FFE45C';
         ctx.beginPath();
         ctx.arc(t.x, t.y, ball.r * (0.35 + 0.6 * (i / ball.trail.length)), 0, Math.PI * 2);
         ctx.fill();
@@ -696,16 +728,38 @@
       var angle = (aim.active ? aim.angle : Math.PI / 2);
       pos = { x: launcher.x + Math.cos(angle) * 30, y: launcher.y + Math.sin(angle) * 30, r: 8 };
     }
-    ctx.shadowColor = readyGlow ? '#4DFFA6' : '#FFE45C';
-    ctx.shadowBlur = 16;
+    ctx.shadowColor = glow;
+    ctx.shadowBlur = golden ? 26 : 16;
+    if (golden && ball) {
+      // sparkle ring around the golden ball
+      ctx.globalAlpha = 0.55;
+      ctx.fillStyle = '#FFF3C4';
+      ctx.beginPath();
+      ctx.arc(pos.x, pos.y, pos.r + 3.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
     var g = ctx.createRadialGradient(pos.x - 2.5, pos.y - 2.5, 1, pos.x, pos.y, pos.r);
     g.addColorStop(0, '#FFFFFF');
-    g.addColorStop(0.55, '#FFE45C');
-    g.addColorStop(1, '#C78A1A');
+    g.addColorStop(0.55, mid);
+    g.addColorStop(1, edge);
     ctx.fillStyle = g;
     ctx.beginPath();
     ctx.arc(pos.x, pos.y, pos.r, 0, Math.PI * 2);
     ctx.fill();
+    if (golden) {
+      // sparkle cross highlights
+      ctx.globalAlpha = 0.9;
+      ctx.strokeStyle = '#FFF6D9';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(pos.x - pos.r - 5, pos.y);
+      ctx.lineTo(pos.x + pos.r + 5, pos.y);
+      ctx.moveTo(pos.x, pos.y - pos.r - 5);
+      ctx.lineTo(pos.x, pos.y + pos.r + 5);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
     ctx.restore();
   }
 

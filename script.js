@@ -85,6 +85,9 @@
 
   // ---------- input ----------
   var aim = { active: false, angle: Math.PI / 2, power: 0.6, startX: 0, startY: 0, dist: 0, moved: false };
+  // While gravity mode is active, a pointer press selects the gravity
+  // direction instead of aiming.
+  var gravityPointer = { active: false };
 
   function toLogical(clientX, clientY) {
     var rect = canvas.getBoundingClientRect();
@@ -108,6 +111,14 @@
     audio.ensure();
     audio.play && 0;
     // preventDefault for touch scroll handled via CSS touch-action
+    if (engine.gravityMode) {
+      // Gravity mode: a press starts gravity selection instead of aiming.
+      try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+      gravityPointer.active = true;
+      engine.setGravityFrom(toLogical(e.clientX, e.clientY));
+      e.preventDefault();
+      return;
+    }
     if (engine.state !== 'ready') return;
     if (!titleHidden()) return;
     try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
@@ -122,6 +133,11 @@
   });
 
   canvas.addEventListener('pointermove', function (e) {
+    if (gravityPointer.active) {
+      engine.setGravityFrom(toLogical(e.clientX, e.clientY));
+      e.preventDefault();
+      return;
+    }
     if (!aim.active) return;
     var p = toLogical(e.clientX, e.clientY);
     var a = aimAngleFrom(p);
@@ -155,8 +171,21 @@
     e.preventDefault();
   }
 
-  canvas.addEventListener('pointerup', function (e) { endAim(e, false); });
-  canvas.addEventListener('pointercancel', function (e) { endAim(e, true); });
+  canvas.addEventListener('pointerup', function (e) {
+    if (gravityPointer.active) {
+      gravityPointer.active = false;
+      e.preventDefault();
+      return;
+    }
+    endAim(e, false);
+  });
+  canvas.addEventListener('pointercancel', function (e) {
+    if (gravityPointer.active) {
+      gravityPointer.active = false;
+      return;
+    }
+    endAim(e, true);
+  });
 
   function titleHidden() {
     return overlayTitle.classList.contains('hidden');
@@ -410,6 +439,15 @@
             showFever();
           }
           break;
+        case 'gravityStart':
+          audio.play('gravity');
+          vibrate([20, 30, 20, 40]);
+          spawnParticles(ev.x, ev.y, '#2BFF6B', 18, 230, 3);
+          addText(ev.x, ev.y - 18, 'GRAVITY!', '#2BFF6B', 18);
+          break;
+        case 'gravityEnd':
+          // Quiet no-op: the banner disappears on the next render pass.
+          break;
         case 'bumper':
           audio.play('bumper');
           var bumper = engine.bumpers[ev.bumper];
@@ -553,13 +591,17 @@
       var pulse = 1 + 0.09 * Math.sin(time * 0.004 + p.glint);
       var r = p.r * pulse;
       ctx.save();
-      ctx.shadowColor = p.orange ? '#FF8A1A' : '#38BFFF';
-      ctx.shadowBlur = p.orange ? 16 * pulse : 10;
+      ctx.shadowColor = p.orange ? '#FF8A1A' : (p.green ? '#2BFF6B' : '#38BFFF');
+      ctx.shadowBlur = p.orange ? 16 * pulse : (p.green ? 18 * pulse : 10);
       var g = ctx.createRadialGradient(p.x - r * 0.3, p.y - r * 0.3, r * 0.15, p.x, p.y, r);
       if (p.orange) {
         g.addColorStop(0, '#FFF3D0');
         g.addColorStop(0.45, '#FFB13D');
         g.addColorStop(1, '#E5630B');
+      } else if (p.green) {
+        g.addColorStop(0, '#EAFFEE');
+        g.addColorStop(0.45, '#2BFF6B');
+        g.addColorStop(1, '#0B7A2E');
       } else {
         g.addColorStop(0, '#EAFBFF');
         g.addColorStop(0.45, '#4FC3FF');
@@ -571,6 +613,84 @@
       ctx.fill();
       ctx.restore();
     }
+  }
+
+  // The airborne "gravity peg": a bright green ball that falls under the
+  // selected gravity direction, leaving a short trail and a dashed arrow
+  // showing the current gravity vector while gravity mode is active.
+  function drawGravityPeg(time) {
+    var gp = engine.gravityPeg;
+    if (!gp) return;
+    var angle = engine.gravityMode ? engine.gravityAngle : Math.PI / 2;
+    // trail
+    if (gp.trail && gp.trail.length > 1) {
+      for (var i = 0; i < gp.trail.length; i++) {
+        var t = gp.trail[i];
+        var alpha = (i / gp.trail.length) * 0.4;
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = '#2BFF6B';
+        ctx.beginPath();
+        ctx.arc(t.x, t.y, gp.r * (0.35 + 0.6 * (i / gp.trail.length)), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+    // body
+    ctx.save();
+    ctx.shadowColor = '#2BFF6B';
+    ctx.shadowBlur = 22;
+    var g = ctx.createRadialGradient(gp.x - 2.5, gp.y - 2.5, 1, gp.x, gp.y, gp.r);
+    g.addColorStop(0, '#EAFFEE');
+    g.addColorStop(0.45, '#2BFF6B');
+    g.addColorStop(1, '#0B7A2E');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(gp.x, gp.y, gp.r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    // dashed arrow in the direction gravity falls
+    if (engine.gravityMode) {
+      var ax = gp.x + Math.cos(angle) * (gp.r + 12);
+      var ay = gp.y + Math.sin(angle) * (gp.r + 12);
+      var bx = gp.x + Math.cos(angle) * (gp.r + 44);
+      var by = gp.y + Math.sin(angle) * (gp.r + 44);
+      ctx.save();
+      ctx.strokeStyle = 'rgba(43, 255, 107, 0.9)';
+      ctx.lineWidth = 3;
+      ctx.setLineDash([6, 6]);
+      ctx.shadowColor = '#2BFF6B';
+      ctx.shadowBlur = 8;
+      ctx.beginPath();
+      ctx.moveTo(ax, ay);
+      ctx.lineTo(bx, by);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      var head = 0.42;
+      ctx.fillStyle = 'rgba(43, 255, 107, 0.95)';
+      ctx.beginPath();
+      ctx.moveTo(bx, by);
+      ctx.lineTo(bx - Math.cos(angle - head) * 13, by - Math.sin(angle - head) * 13);
+      ctx.lineTo(bx - Math.cos(angle + head) * 13, by - Math.sin(angle + head) * 13);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  // Pulsing hint banner while gravity mode is active.
+  function drawGravityBanner(time) {
+    if (!engine.gravityMode) return;
+    var pulse = 0.7 + 0.3 * Math.sin(time * 0.006);
+    ctx.save();
+    ctx.globalAlpha = pulse;
+    ctx.textAlign = 'center';
+    ctx.font = '700 12px "Press Start 2P", monospace';
+    ctx.fillStyle = '#2BFF6B';
+    ctx.shadowColor = '#2BFF6B';
+    ctx.shadowBlur = 12;
+    ctx.fillText('GRAVITY! DRAG TO AIM', W / 2, 118);
+    ctx.restore();
+    ctx.globalAlpha = 1;
   }
 
   function drawBumpers(time) {
@@ -829,6 +949,8 @@
     drawDangerZone();
     drawBumpers(time);
     drawPegs(time);
+    drawGravityPeg(time);
+    drawGravityBanner(time);
     drawBasket();
     drawLauncher();
 

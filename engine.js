@@ -245,6 +245,7 @@
         y: p.y,
         r: PEG_R,
         orange: false,
+        green: false,
         hit: false,
         glint: this.rng() * Math.PI * 2
       });
@@ -255,6 +256,10 @@
       var t = order[i]; order[i] = order[j]; order[j] = t;
     }
     for (var k = 0; k < opts.orangeCount; k++) order[k].orange = true;
+
+    // At any given time exactly one non-orange peg is green (the "gravity
+    // peg"). Pick one at level start; it is re-picked after every hit.
+    this._pickGreenPeg();
 
     this.bumpers = [
       { x: 34, y: 262, r: 17, flash: 0 },
@@ -278,6 +283,61 @@
     this.lastShotWasCatch = false;
     this.shotsFired = 0;
     this.goldenShot = false;
+    this.gravityPeg = null;
+    this.gravityMode = false;
+    this.gravityAngle = Math.PI / 2;
+  };
+
+  // Assign the single green peg ("gravity peg"): a random unhit non-orange
+  // peg on the board. If none remain, no peg is green.
+  PEGEngine.prototype._pickGreenPeg = function () {
+    for (var i = 0; i < this.pegs.length; i++) this.pegs[i].green = false;
+    var candidates = [];
+    for (var j = 0; j < this.pegs.length; j++) {
+      var p = this.pegs[j];
+      if (!p.hit && !p.orange) candidates.push(p);
+    }
+    if (candidates.length > 0) {
+      var pick = candidates[Math.floor(this.rng() * candidates.length)];
+      pick.green = true;
+    }
+  };
+
+  // Select the gravity direction from a board point (finger/mouse press).
+  // Gravity falls toward the touch point. Only while gravity mode is active.
+  PEGEngine.prototype.setGravityFrom = function (point) {
+    if (!this.gravityMode || !this.gravityPeg || !point) return false;
+    var gp = this.gravityPeg;
+    var dx = point.x - gp.x;
+    var dy = point.y - gp.y;
+    if (Math.hypot(dx, dy) < 4) return false;
+    this.gravityAngle = Math.atan2(dy, dx);
+    return true;
+  };
+
+  // Integrate the airborne gravity peg: falls under the selected gravity
+  // vector (straight down when gravity mode is not active). When it leaves
+  // the screen, gravity mode ends and the angle reverts to straight down.
+  PEGEngine.prototype._updateGravityPeg = function (dt) {
+    var gp = this.gravityPeg;
+    if (!gp) return;
+    var angle = this.gravityMode ? this.gravityAngle : Math.PI / 2;
+    var g = this.opts.gravity;
+    gp.vx += Math.cos(angle) * g * dt;
+    gp.vy += Math.sin(angle) * g * dt;
+    gp.x += gp.vx * dt;
+    gp.y += gp.vy * dt;
+    gp.trail.push({ x: gp.x, y: gp.y });
+    if (gp.trail.length > 18) gp.trail.shift();
+    // Emphasized: falling off the bottom of the screen. Any edge counts.
+    if (gp.y - gp.r > H || gp.y + gp.r < 0 || gp.x + gp.r < 0 || gp.x - gp.r > W) {
+      this.gravityPeg = null;
+      if (this.gravityMode) {
+        this.gravityMode = false;
+        this.gravityAngle = Math.PI / 2;
+        this.emit({ type: 'gravityEnd', reason: 'fallenOff' });
+      }
+    }
   };
 
   PEGEngine.prototype.retryLevel = function () {
@@ -358,7 +418,14 @@
     this.emit({ type: 'levelComplete', ultra: ultra, points: this.points });
   };
 
+  // Public update: runs all game logic, then integrates the (airborne)
+  // gravity peg so it falls even when the ball is not in flight.
   PEGEngine.prototype.update = function (dt) {
+    this._step(dt);
+    this._updateGravityPeg(dt);
+  };
+
+  PEGEngine.prototype._step = function (dt) {
     var opts = this.opts;
     var maxX = BASKET_MAX_X;
     // During the slow-motion celebration the basket crawls as well.
@@ -413,10 +480,16 @@
     var ball = this.ball;
     var opts = this.opts;
     if (!ball) return;
+    // While gravity mode is active, the ball falls along the selected
+    // gravity vector instead of straight down.
+    var angle = this.gravityMode ? this.gravityAngle : Math.PI / 2;
+    var gx = Math.cos(angle) * opts.gravity;
+    var gy = Math.sin(angle) * opts.gravity;
     var sub = 3;
     var h = dt / sub;
     for (var s = 0; s < sub; s++) {
-      ball.vy += opts.gravity * h;
+      ball.vx += gx * h;
+      ball.vy += gy * h;
       ball.x += ball.vx * h;
       ball.y += ball.vy * h;
 
@@ -500,6 +573,27 @@
 
   PEGEngine.prototype._hitPeg = function (peg) {
     peg.hit = true;
+    if (peg.green) {
+      // The green peg turns into an airborne "gravity peg": it falls under the
+      // selected gravity direction (default: straight down) until it leaves
+      // the screen. Exactly one green peg stays on the board at all times.
+      if (!this.gravityPeg) {
+        var ball = this.ball;
+        this.gravityPeg = {
+          x: peg.x,
+          y: peg.y,
+          r: PEG_R,
+          vx: ball ? ball.vx * 0.4 : 0,
+          vy: ball ? Math.min(0, ball.vy) * 0.3 - 140 : -140,
+          trail: [],
+          green: true
+        };
+        this.gravityMode = true;
+        this.gravityAngle = Math.PI / 2;
+        this.emit({ type: 'gravityStart', x: peg.x, y: peg.y, pegId: peg.id });
+      }
+      this._pickGreenPeg();
+    }
     this.shotPegs += 1;
     var mult = Math.min(this.shotPegs, this.opts.comboCap);
     var base = peg.orange ? this.opts.orangeScore : this.opts.blueScore;
@@ -564,7 +658,10 @@
       shotsFired: this.shotsFired,
       goldenNext: (this.shotsFired + 1) % this.opts.goldenInterval === 0,
       goldenShot: this.goldenShot,
-      flash: this.flash
+      flash: this.flash,
+      gravityMode: this.gravityMode,
+      gravityPeg: this.gravityPeg,
+      gravityAngle: this.gravityAngle
     };
   };
 

@@ -375,6 +375,131 @@ function celebrateStepper(e, maxSteps, dt) {
     'shotsFired ' + e4.getView().shotsFired);
 })();
 
+// ---- 9. green peg + gravity mode ----
+(function () {
+  // 9a. exactly one green peg per level, and it is not orange
+  var e = new E({ seed: 5, gravity: 0, basketSpeed: 0 });
+  var greens = e.pegs.filter(function (p) { return p.green; });
+  check('exactly one green peg per level', greens.length === 1, 'got ' + greens.length);
+  check('green peg is not orange', !greens[0].orange);
+  check('green peg is unhit', !greens[0].hit);
+
+  // 9b. hitting the green peg spawns the airborne peg, activates gravity mode
+  // and emits gravityStart (controlled ball: drop straight onto the peg)
+  var e2 = new E({ seed: 5, gravity: 0, basketSpeed: 0 });
+  var gp2 = e2.pegs.find(function (p) { return p.green; });
+  e2.fire(Math.PI / 2, 0.9);
+  e2.consumeEvents();
+  e2.ball = { x: gp2.x, y: gp2.y - 14, vx: 0, vy: 80, r: 8, trail: [] };
+  var gravityStart = null;
+  var steps = 0;
+  while (steps < 3000 && !gravityStart) {
+    e2.update(1 / 120);
+    steps++;
+    e2.consumeEvents().forEach(function (ev) {
+      if (ev.type === 'gravityStart') gravityStart = ev;
+    });
+  }
+  check('green peg hit triggers gravityStart', !!gravityStart, 'steps ' + steps);
+  check('gravity mode active after hit', e2.gravityMode === true);
+  check('airborne gravity peg spawned', !!e2.gravityPeg);
+  check('gravityPeg spawns near the peg position',
+    gravityStart && e2.gravityPeg &&
+    Math.abs(e2.gravityPeg.x - gravityStart.x) < 8 && Math.abs(e2.gravityPeg.y - gravityStart.y) < 8,
+    e2.gravityPeg ? e2.gravityPeg.x.toFixed(1) + ',' + e2.gravityPeg.y.toFixed(1) : 'null');
+  check('green peg hit is marked', gp2.hit === true);
+
+  // 9c. setGravityFrom aims at the touch point (> 4px away)
+  var e3 = new E({ seed: 1, gravity: 0, basketSpeed: 0 });
+  e3.gravityMode = true;
+  e3.gravityPeg = { x: 240, y: 300, r: 8, vx: 0, vy: 0, trail: [], green: true };
+  var ok = e3.setGravityFrom({ x: 250, y: 320 });
+  check('setGravityFrom returns true', ok === true);
+  check('gravity aims at the touch point',
+    Math.abs(e3.gravityAngle - Math.atan2(20, 10)) < 0.001,
+    'got ' + e3.gravityAngle + ' expected ' + Math.atan2(20, 10));
+
+  // 9d. too-close press does not change the direction
+  check('too-close press leaves the angle unchanged',
+    e3.setGravityFrom({ x: 241, y: 300 }) === false && Math.abs(e3.gravityAngle - Math.atan2(20, 10)) < 0.001);
+
+  // 9e. nothing happens without gravity mode
+  var e4 = new E({ seed: 1, gravity: 0, basketSpeed: 0 });
+  check('setGravityFrom outside mode returns false',
+    e4.setGravityFrom({ x: 100, y: 100 }) === false);
+
+  // 9f. the airborne peg falls along the selected gravity vector
+  var e5 = new E({ seed: 1, gravity: 500, basketSpeed: 0 });
+  e5.gravityMode = true;
+  e5.gravityPeg = { x: 240, y: 300, r: 8, vx: 0, vy: 0, trail: [], green: true };
+  e5.setGravityFrom({ x: 240, y: 100 });  // gravity pulled up toward (240, 100)
+  var yBefore = e5.gravityPeg.y;
+  for (var k = 0; k < 30; k++) e5.update(1 / 60);
+  check('gravity peg falls toward the touch point',
+    e5.gravityPeg == null || e5.gravityPeg.y < yBefore,
+    e5.gravityPeg ? e5.gravityPeg.y.toFixed(1) : 'left the screen');
+
+  // 9g. gravity mode ends when the peg falls off the bottom of the screen
+  var e6 = new E({ seed: 1, gravity: 1300, basketSpeed: 0 });
+  e6.gravityMode = true;
+  e6.gravityPeg = { x: 240, y: 650, r: 8, vx: 0, vy: 0, trail: [], green: true };
+  e6.gravityAngle = Math.PI / 2;  // straight down
+  var ended = false;
+  var endReason = null;
+  var steps2 = 0;
+  while (steps2 < 3000) {
+    e6.update(1 / 60);
+    steps2++;
+    e6.consumeEvents().forEach(function (ev) {
+      if (ev.type === 'gravityEnd') { ended = true; endReason = ev.reason; }
+    });
+    if (ended) break;
+  }
+  check('gravity mode ends when the peg leaves the screen', ended, 'steps ' + steps2);
+  check('gravityEnd emitted with fallenOff reason', endReason === 'fallenOff', String(endReason));
+  check('gravity mode cleared after the peg exits', e6.gravityMode === false);
+  check('airborne peg discarded after exit', e6.gravityPeg === null);
+  check('gravity angle reverts to straight down', Math.abs(e6.gravityAngle - Math.PI / 2) < 0.001);
+
+  // 9h. reset() clears gravity state and assigns a fresh green peg
+  var e7 = new E({ seed: 1, gravity: 0, basketSpeed: 0 });
+  e7.gravityMode = true;
+  e7.gravityPeg = { x: 100, y: 100, r: 8, vx: 0, vy: 0, trail: [], green: true };
+  e7.reset(2, { keepLevelStart: false });
+  check('reset clears gravityPeg', e7.gravityPeg === null);
+  check('reset clears gravityMode', e7.gravityMode === false);
+  check('reset reverts gravityAngle', Math.abs(e7.gravityAngle - Math.PI / 2) < 0.001);
+  var greens7 = e7.pegs.filter(function (p) { return p.green; });
+  check('reset assigns a fresh green peg', greens7.length === 1, 'got ' + greens7.length);
+
+  // 9i. exactly one green peg on the board at all times after a hit
+  var e8 = new E({ seed: 5, gravity: 0, basketSpeed: 0 });
+  var gp8 = e8.pegs.find(function (p) { return p.green; });
+  e8.fire(Math.PI / 2, 0.9);
+  e8.consumeEvents();
+  e8.ball = { x: gp8.x, y: gp8.y - 14, vx: 0, vy: 80, r: 8, trail: [] };
+  var iters = 0;
+  while (iters < 3000 && e8.gravityPeg == null) {
+    e8.update(1 / 120);
+    iters++;
+  }
+  check('gravity mode triggered in 9i', e8.gravityPeg != null, 'iters ' + iters);
+  var unhitGreens = e8.pegs.filter(function (p) { return p.green && !p.hit; });
+  check('exactly one green peg remains on the board during gravity mode',
+    unhitGreens.length === 1, 'got ' + unhitGreens.length);
+
+  // 9j. gravity mode steers the ball during flight
+  var e9 = new E({ seed: 1, gravity: 1300, basketSpeed: 0 });
+  e9.gravityMode = true;
+  e9.gravityPeg = { x: 240, y: 400, r: 8, vx: 0, vy: 0, trail: [], green: true };
+  e9.setGravityFrom({ x: 240, y: 100 });  // gravity pulled up
+  e9.fire(Math.PI / 2, 0.8);
+  var vyLaunch = e9.ball.vy;
+  for (var m = 0; m < 18; m++) e9.update(1 / 60);
+  check('gravity mode changes ball physics', e9.ball == null || e9.ball.vy < vyLaunch,
+    e9.ball ? 'vy ' + e9.ball.vy.toFixed(1) + ' launch ' + vyLaunch.toFixed(1) : 'ball gone');
+})();
+
 console.log('\n' + passes.length + ' passed, ' + failures.length + ' failed');
 if (failures.length > 0) {
   console.log('\nFailures:');

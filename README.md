@@ -10,6 +10,8 @@ Every level deals a **new arrangement of the 100 pegs** — a distinct layout ty
 
 **Golden ball every 5th shot:** every fifth shot of a level is a golden ball — visually distinct (bigger glow, sparkle highlights), with a sparkle arpeggio on launch and a double-score (**2x**) on every peg it hits. The ready ball glows gold when the next shot is golden, so the player can anticipate it.
 
+**Green peg (gravity peg):** at any given time exactly one non-orange peg on the board is green. When the green peg is hit, it turns into an airborne "gravity peg" and **gravity mode** begins: touch the screen (finger or mouse press, and drag to re-aim) to select the direction gravity falls — the ball and the green peg both fall toward the touch point. The mode lasts as long as the airborne peg has **not** fallen off the bottom of the screen (it may also exit any edge); then gravity reverts to straight down and a fresh green peg is picked. The green peg is drawn with a bright green glow, the airborne one leaves a trail and shows a dashed arrow along the current gravity vector, and a pulsing "GRAVITY! DRAG TO AIM" banner appears while the mode is active.
+
 **Combo-rising pitch & intensity ramp:** peg/orange hit sounds rise in pitch with the combo count, and the game music tempo ramps from 140 to 185 BPM as orange pegs are cleared (reset on each new level), so the music tightens as the level empties out.
 
 **Haptics:** on supported devices the game kicks the phone with `navigator.vibrate()` — a light tick on peg hits, a stronger pattern on orange hits / basket catches / slow-mo finishes, and a celebratory rhythm on level clear (all guarded; silently no-ops where the API is unavailable or blocked).
@@ -18,7 +20,7 @@ Every level deals a **new arrangement of the 100 pegs** — a distinct layout ty
 
 **Splash screen:** on first load the game shows the title with a pulsing "TAP TO BEGIN" hint. The first tap (click or Enter) fades in the instructions and the INSERT COIN button and starts the calm intro track; INSERT COIN then switches the music to the game track. Splash-screen toggles (MUSIC/SFX) flip the flag only — no audio starts before the reveal.
 
-**Test:** `node dev/logic-test.js` runs the engine headless in Node. It checks board generation (exactly 100 pegs, 25 orange, no overlaps, all inside the board), all eleven layout types appearing across levels and staying valid (100 pegs, in bounds, >= 26px separation) across seeds and levels, an aimed shot removing a target orange peg, a shot under real gravity ending cleanly, the basket catch path (+1 ball refund), full orange clear → level complete, game over when balls run out, the slow-motion celebration (ball-exit completion, slow-mo physics + basket scaling, basket catch bonus, ball-already-off-stage edge case), and the golden ball (5th-shot flag, 2x scoring, reset across levels). 42 checks, exits non-zero on any failure.
+**Test:** `node dev/logic-test.js` runs the engine headless in Node. It checks board generation (exactly 100 pegs, 25 orange, no overlaps, all inside the board), all eleven layout types appearing across levels and staying valid (100 pegs, in bounds, >= 26px separation) across seeds and levels, an aimed shot removing a target orange peg, a shot under real gravity ending cleanly, the basket catch path (+1 ball refund), full orange clear → level complete, game over when balls run out, the slow-motion celebration (ball-exit completion, slow-mo physics + basket scaling, basket catch bonus, ball-already-off-stage edge case), and the golden ball (5th-shot flag, 2x scoring, reset across levels), plus the green peg / gravity mode (one non-orange green peg per level, gravityStart on the hit, direction selection rules for setGravityFrom, the peg falling toward the touch point, the mode ending when the peg leaves the screen, reset behavior, board invariants during the mode, and gravity-vector ball physics). 67 checks, exits non-zero on any failure.
 
 **Files:**
 
@@ -38,7 +40,7 @@ Every level deals a **new arrangement of the 100 pegs** — a distinct layout ty
 | `og-image.jpg` | 1731×909 (1.91:1) Open Graph / Twitter card image referenced by the `og:image` / `twitter:image` meta tags |
 | `dev/logic-test.js` | Headless engine tests |
 
-**Controls:** drag anywhere on the board to aim, release to fire (quick tap fires straight down). `M` toggles music, `SFX`/`M` mute buttons toggle music/SFX, `RESTART` restarts the level.
+**Controls:** drag anywhere on the board to aim, release to fire (quick tap fires straight down). While gravity mode is active, press and drag instead to set the gravity direction (the aim is suspended). `M` toggles music, `SFX`/`M` mute buttons toggle music/SFX, `RESTART` restarts the level.
 
 **Social sharing:** the `<head>` carries Open Graph and Twitter Card meta tags (`og:image`/`twitter:image` → `og-image.jpg`, plus title/description/type/url), so link previews on chat apps, threads and search show the game artwork.
 
@@ -52,4 +54,4 @@ Every level deals a **new arrangement of the 100 pegs** — a distinct layout ty
 
 Icons carry a `?v=` tag for the same cache-busting reason as the CSS/scripts; bump the tag whenever the icons change.
 
-**Cache-busting:** the stylesheet, scripts, icons and manifest are referenced with a `?v=` query tag (e.g. `style.css?v=20261130n`). GitHub Pages and browsers cache same-URL assets, so **bump the `?v=` tag in `index.html`** (every asset + the CSS) whenever the assets change — otherwise changes can sit stale in the cache. Bumping the tag produces a fresh URL, which always fetches the current file. **The service worker cache is versioned in lockstep:** `CACHE_NAME` at the top of `sw.js` must be bumped in the same commit — old caches are deleted on activate, so a stale shell can never linger.
+**Cache-busting:** the stylesheet, scripts, icons and manifest are referenced with a `?v=` query tag (e.g. `style.css?v=20261130o`). GitHub Pages and browsers cache same-URL assets, so **bump the `?v=` tag in `index.html`** (every asset + the CSS) whenever the assets change — otherwise changes can sit stale in the cache. Bumping the tag produces a fresh URL, which always fetches the current file. **The service worker cache is versioned in lockstep:** `CACHE_NAME` at the top of `sw.js` must be bumped in the same commit — old caches are deleted on activate, so a stale shell can never linger.

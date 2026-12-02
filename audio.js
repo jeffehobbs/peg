@@ -177,6 +177,11 @@
         this._tone(2093, 0.14, 'triangle', 0.24);
         this._noise(0.25, 0.1, 5200, 9000);
         break;
+      case 'gravity':
+        // Rising sweep signaling the gravity peg activation.
+        this._tone(170, 0.4, 'sawtooth', 0.16, null, 980);
+        this._tone(340, 0.18, 'triangle', 0.2, null, 1960);
+        break;
       case 'bumper':
         this._tone(215, 0.12, 'square', 0.3, null, 110);
         this._tone(105, 0.1, 'sine', 0.3);

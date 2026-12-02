@@ -461,6 +461,66 @@ function celebrateStepper(e, maxSteps, dt) {
   check('airborne peg discarded after exit', e6.gravityPeg === null);
   check('gravity angle reverts to straight down', Math.abs(e6.gravityAngle - Math.PI / 2) < 0.001);
 
+  // 9g2. non-downward (side/up) vector: the peg can never fall off the
+  // bottom, so an edge exit ends the mode with the distinct 'edgeExit' reason
+  var e6b = new E({ seed: 1, gravity: 1300, basketSpeed: 0 });
+  e6b.gravityMode = true;
+  e6b.gravityPeg = { x: 240, y: 170, r: 8, vx: 0, vy: -100, trail: [], green: true };
+  e6b.gravityAngle = -Math.PI / 2;  // straight up: exits the top, never the bottom
+  var topEnded = false;
+  var topReason = null;
+  var topSteps = 0;
+  while (topSteps < 3000 && !topEnded) {
+    e6b.update(1 / 60);
+    topSteps++;
+    e6b.consumeEvents().forEach(function (ev) {
+      if (ev.type === 'gravityEnd') { topEnded = true; topReason = ev.reason; }
+    });
+  }
+  check('top-exit mode ends', topEnded, 'steps ' + topSteps);
+  check('top exit emits edgeExit (not fallenOff)', topReason === 'edgeExit', String(topReason));
+  check('top exit clears the mode', e6b.gravityMode === false);
+  check('top exit discards the peg', e6b.gravityPeg === null);
+  check('top exit reverts the angle', Math.abs(e6b.gravityAngle - Math.PI / 2) < 0.001);
+
+  var e6c = new E({ seed: 1, gravity: 1300, basketSpeed: 0 });
+  e6c.gravityMode = true;
+  e6c.gravityPeg = { x: 420, y: 300, r: 8, vx: 150, vy: 0, trail: [], green: true };
+  e6c.gravityAngle = 0;  // straight right: exits the right edge
+  var sideEnded = false;
+  var sideReason = null;
+  var sideSteps = 0;
+  while (sideSteps < 3000 && !sideEnded) {
+    e6c.update(1 / 60);
+    sideSteps++;
+    e6c.consumeEvents().forEach(function (ev) {
+      if (ev.type === 'gravityEnd') { sideEnded = true; sideReason = ev.reason; }
+    });
+  }
+  check('side-exit mode ends', sideEnded, 'steps ' + sideSteps);
+  check('side exit emits edgeExit (not fallenOff)', sideReason === 'edgeExit', String(sideReason));
+  check('side exit discards the peg', e6c.gravityPeg === null);
+  check('side exit reverts the angle', Math.abs(e6c.gravityAngle - Math.PI / 2) < 0.001);
+
+  // 9g3. a down-right vector that exits the bottom still reports fallenOff
+  // even when the peg is also moving sideways (bottom exit wins)
+  var e6d = new E({ seed: 1, gravity: 1300, basketSpeed: 0 });
+  e6d.gravityMode = true;
+  e6d.gravityPeg = { x: 100, y: 700, r: 8, vx: 250, vy: 0, trail: [], green: true };
+  e6d.gravityAngle = 1.2;  // down-right, but bottom edge is hit first
+  var diagEnded = false;
+  var diagReason = null;
+  var diagSteps = 0;
+  while (diagSteps < 3000 && !diagEnded) {
+    e6d.update(1 / 60);
+    diagSteps++;
+    e6d.consumeEvents().forEach(function (ev) {
+      if (ev.type === 'gravityEnd') { diagEnded = true; diagReason = ev.reason; }
+    });
+  }
+  check('diagonal exit mode ends', diagEnded, 'steps ' + diagSteps);
+  check('bottom exit wins over side exit: fallenOff', diagReason === 'fallenOff', String(diagReason));
+
   // 9h. reset() clears gravity state and assigns a fresh green peg
   var e7 = new E({ seed: 1, gravity: 0, basketSpeed: 0 });
   e7.gravityMode = true;

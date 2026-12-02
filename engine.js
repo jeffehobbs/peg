@@ -315,9 +315,25 @@
     return true;
   };
 
+  // Discard the airborne gravity peg and, if gravity mode was active, end it:
+  // revert the angle to straight down and emit gravityEnd.
+  PEGEngine.prototype._endGravityPeg = function (reason) {
+    this.gravityPeg = null;
+    if (this.gravityMode) {
+      this.gravityMode = false;
+      this.gravityAngle = Math.PI / 2;
+      this.emit({ type: 'gravityEnd', reason: reason });
+    }
+  };
+
   // Integrate the airborne gravity peg: falls under the selected gravity
-  // vector (straight down when gravity mode is not active). When it leaves
-  // the screen, gravity mode ends and the angle reverts to straight down.
+  // vector (straight down when gravity mode is not active).
+  //
+  // Mode end follows the spec: the mode lasts as long as the peg has NOT
+  // fallen off the bottom of the screen. The degenerate case is a
+  // non-downward gravity vector (the peg steered sideways or upward): that
+  // peg can never fall off the bottom, so it exits a top/side edge instead
+  // and the mode ends there with a distinct reason ('edgeExit').
   PEGEngine.prototype._updateGravityPeg = function (dt) {
     var gp = this.gravityPeg;
     if (!gp) return;
@@ -329,14 +345,15 @@
     gp.y += gp.vy * dt;
     gp.trail.push({ x: gp.x, y: gp.y });
     if (gp.trail.length > 18) gp.trail.shift();
-    // Emphasized: falling off the bottom of the screen. Any edge counts.
-    if (gp.y - gp.r > H || gp.y + gp.r < 0 || gp.x + gp.r < 0 || gp.x - gp.r > W) {
-      this.gravityPeg = null;
-      if (this.gravityMode) {
-        this.gravityMode = false;
-        this.gravityAngle = Math.PI / 2;
-        this.emit({ type: 'gravityEnd', reason: 'fallenOff' });
-      }
+    // Spec: the peg falls off the bottom of the screen.
+    if (gp.y - gp.r > H) {
+      this._endGravityPeg('fallenOff');
+      return;
+    }
+    // Non-downward vector: the peg can never reach the bottom, so an
+    // edge exit ends the mode with its own distinct reason.
+    if (gp.y + gp.r < 0 || gp.x + gp.r < 0 || gp.x - gp.r > W) {
+      this._endGravityPeg('edgeExit');
     }
   };
 

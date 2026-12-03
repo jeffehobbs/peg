@@ -223,8 +223,15 @@
   }
 
   function refreshPause() {
-    var hidden = document.hidden === true;
-    var focused = window.hasFocus();
+    // Use the visibilityState signal directly (not just the legacy
+    // document.hidden flag) and never call window.hasFocus() unless it
+    // actually exists: in some embedded/proxied contexts it is undefined,
+    // and throwing inside the event handler would silently break the pause.
+    var hidden = document.hidden === true || document.visibilityState === 'hidden' || document.visibilityState === 'prerender';
+    var focused = true;
+    if (typeof window.hasFocus === 'function') {
+      try { focused = window.hasFocus(); } catch (e) { focused = true; }
+    }
     setPaused(hidden || !focused);
   }
 

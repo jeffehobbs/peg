@@ -356,6 +356,37 @@ canvas {
   margin: 0 0 14px;
 }
 
+#overlay-pause {
+  z-index: 12;   /* above the splash/clear/over overlays */
+  pointer-events: auto;   /* swallow clicks/drags while paused */
+  background:
+    radial-gradient(90% 70% at 50% 45%, rgba(10, 28, 44, 0.92) 0%, rgba(6, 10, 24, 0.96) 100%);
+}
+
+.pause-title {
+  font-size: 26px;
+  line-height: 1.4;
+  letter-spacing: 0.24em;
+  color: #8ce9ff;
+  text-shadow: 0 0 16px rgba(79, 195, 255, 0.85), 3px 3px 0 #0b1b36;
+  margin: 0 0 12px;
+  animation: pause-pulse 1.8s ease-in-out infinite alternate;
+}
+
+.pause-hint {
+  font-size: 8px;
+  line-height: 1.9;
+  letter-spacing: 0.14em;
+  color: rgba(190, 228, 255, 0.74);
+  text-shadow: 0 0 8px rgba(79, 195, 255, 0.5);
+  margin: 0;
+}
+
+@keyframes pause-pulse {
+  from { opacity: 0.75; }
+  to { opacity: 1; }
+}
+
 .stats { font-size: 10px; line-height: 2; color: var(--text); margin: 0 0 18px; }
 .stats b { color: #ffe45c; }
 .stats .ultra { color: #ffe45c; text-shadow: 0 0 12px #ff9f2e; font-size: 12px; }

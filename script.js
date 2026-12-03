@@ -58,6 +58,7 @@
   var overlayTitle = document.getElementById('overlay-title');
   var overlayClear = document.getElementById('overlay-clear');
   var overlayOver = document.getElementById('overlay-over');
+  var overlayPause = document.getElementById('overlay-pause');
   var clearStats = document.getElementById('clear-stats');
   var overStats = document.getElementById('over-stats');
   var btnStart = document.getElementById('btn-start');
@@ -198,6 +199,35 @@
     endAim(e, true);
   });
 
+  // Pause the whole game when the tab is hidden or the window is not
+  // front and center. The overlay is a DOM element so it stays visible
+  // even when the browser throttles rAF.
+  var paused = false;
+
+  function setPaused(on) {
+    if (paused === on) return;
+    paused = on;
+    if (on) {
+      audio.pause();
+      // Cancel an in-flight drag: it can never complete while frozen.
+      aim.active = false;
+      gravityPointer.active = false;
+      overlayPause.classList.remove('hidden');
+    } else {
+      overlayPause.classList.add('hidden');
+      audio.resume();
+      // Re-anchor the clock so the first frame after resume does not
+      // accumulate a huge dt.
+      lastFrameTime = performance.now();
+    }
+  }
+
+  function refreshPause() {
+    var hidden = document.hidden === true;
+    var focused = window.hasFocus();
+    setPaused(hidden || !focused);
+  }
+
   function titleHidden() {
     return overlayTitle.classList.contains('hidden');
   }
@@ -305,6 +335,7 @@
   updateToggleButtons();
 
   window.addEventListener('keydown', function (e) {
+    if (paused) return;
     if (e.key === 'Enter') {
       if (splashPending()) { revealSplash(); return; }
       if (!overlayTitle.classList.contains('hidden')) btnStart.click();
@@ -1028,9 +1059,11 @@
   function frame(now) {
     var dt = Math.min((now - lastFrameTime) / 1000, 1 / 20);
     lastFrameTime = now;
-    engine.update(dt);
-    handleEvents(engine.consumeEvents());
-    render(now);
+    if (!paused) {
+      engine.update(dt);
+      handleEvents(engine.consumeEvents());
+      render(now);
+    }
     requestAnimationFrame(frame);
   }
 
@@ -1052,6 +1085,14 @@
     var t = canvas.width / W;   // logical 480x800 -> device pixels
     ctx.setTransform(t, 0, 0, t, 0, 0);
   }
+
+  document.addEventListener('visibilitychange', refreshPause);
+  window.addEventListener('blur', refreshPause);
+  window.addEventListener('focus', refreshPause);
+  window.addEventListener('pageshow', refreshPause);
+  // Belt and braces for OS-level backgrounding: freeze the audio immediately
+  // (rAF is unreliable right before unload).
+  window.addEventListener('pagehide', function () { setPaused(true); });
 
   window.addEventListener('resize', resize);
   window.addEventListener('orientationchange', function () { setTimeout(resize, 250); });

@@ -625,6 +625,40 @@ function celebrateStepper(e, maxSteps, dt) {
     'mode ' + e3.gravityMode + ' peg ' + e3.gravityPeg);
 })();
 
+// ---- 11. audio pause/resume (freeze + unfreeze) ----
+// audio.js is UMD: require works in Node, but ensure() must never be called
+// here (it needs window.AudioContext). pause()/resume() must be safe with no
+// context at all.
+(function () {
+  var Audio = require('../audio.js');
+
+  var a = new Audio();
+  check('fresh audio instance is unpaused', a._paused === false, '_paused ' + a._paused);
+  check('fresh audio instance has no context yet', a.ctx === null, '_ctx ' + a.ctx);
+
+  // pause() with no context: sets the flag, does not throw, does not start music
+  a.pause();
+  check('pause() sets _paused', a._paused === true, '_paused ' + a._paused);
+  check('pause() leaves no scheduler running', a._timer === null, '_timer ' + a._timer);
+
+  // startMusic() while paused must not schedule anything
+  a.startMusic();
+  check('startMusic() while paused is a no-op', a._timer === null, '_timer ' + a._timer);
+
+  // resume() with no context: clears the flag, does not throw, does not start
+  a.resume();
+  check('resume() clears _paused even with no context', a._paused === false, '_paused ' + a._paused);
+  check('resume() with no context starts no scheduler', a._timer === null, '_timer ' + a._timer);
+
+  // pause -> resume -> pause again: no throw, flag returns to paused
+  a.pause();
+  a.resume();
+  a.pause();
+  check('pause/resume cycles leave flag paused after final pause()', a._paused === true, '_paused ' + a._paused);
+
+  // ensure() is not exercised: it requires window and never runs in Node
+})();
+
 console.log('\n' + passes.length + ' passed, ' + failures.length + ' failed');
 if (failures.length > 0) {
   console.log('\nFailures:');

@@ -64,11 +64,12 @@
     this._step = 0;
     this._nextTime = 0;
     this._track = 'intro'; // 'intro' (splash) or 'game' (gameplay)
+    this._paused = false; // while paused the context is suspended and silent
   }
 
   PEGAudio.prototype.ensure = function () {
     if (this.ctx) {
-      if (this.ctx.state === 'suspended') this.ctx.resume();
+      if (!this._paused && this.ctx.state === 'suspended') this.ctx.resume();
       return true;
     }
     var AC = window.AudioContext || window.webkitAudioContext;
@@ -258,7 +259,7 @@
   };
 
   PEGAudio.prototype.startMusic = function () {
-    if (!this.ctx || this._timer) return;
+    if (!this.ctx || this._timer || this._paused) return;
     this._step = 0;
     this._nextTime = this.ctx.currentTime + 0.12;
     var self = this;
@@ -267,6 +268,38 @@
 
   PEGAudio.prototype.stopMusic = function () {
     if (this._timer) { clearInterval(this._timer); this._timer = null; }
+  };
+
+  // Freeze the whole audio engine: stop the scheduler and suspend the
+  // context so no music or SFX can play while the game is paused.
+  PEGAudio.prototype.pause = function () {
+    this._paused = true;
+    this.stopMusic();
+    if (this.ctx && this.ctx.state === 'running') {
+      try {
+        var p = this.ctx.suspend();
+        if (p && typeof p.catch === 'function') p.catch(function () {});
+      } catch (e) {}
+    }
+  };
+
+  // Unfreeze: resume the context, then restart the music loop if it was
+  // enabled. The music scheduler restarts from step 0.
+  PEGAudio.prototype.resume = function () {
+    this._paused = false;
+    var self = this;
+    if (!this.ctx) return;
+    var start = function () {
+      if (!self._paused && self.musicOn) self.startMusic();
+    };
+    try {
+      var p = this.ctx.resume();
+      if (p && typeof p.then === 'function') {
+        p.then(start).catch(start);
+      } else {
+        start();
+      }
+    } catch (e) { start(); }
   };
 
   PEGAudio.prototype._schedule = function () {

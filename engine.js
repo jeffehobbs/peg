@@ -214,7 +214,9 @@
       slowMoFactor: SLOW_MO_FACTOR,
       slowMoCatchScore: SLOW_MO_CATCH_SCORE,
       goldenInterval: GOLDEN_INTERVAL,
-      goldenMult: GOLDEN_MULT
+      goldenMult: GOLDEN_MULT,
+      enableGoldenBall: false,
+      enableGreenPeg: false
     }, opts);
     this.points = 0;
     this.levelStartScore = 0;
@@ -259,7 +261,8 @@
 
     // At any given time exactly one non-orange peg is green (the "gravity
     // peg"). Pick one at level start; it is re-picked after every hit.
-    this._pickGreenPeg();
+    // The feature is hidden behind a flag and disabled by default.
+    if (opts.enableGreenPeg) this._pickGreenPeg();
 
     this.bumpers = [
       { x: 34, y: 262, r: 17, flash: 0 },
@@ -291,6 +294,7 @@
   // Assign the single green peg ("gravity peg"): a random unhit non-orange
   // peg on the board. If none remain, no peg is green.
   PEGEngine.prototype._pickGreenPeg = function () {
+    if (!this.opts.enableGreenPeg) return;
     for (var i = 0; i < this.pegs.length; i++) this.pegs[i].green = false;
     var candidates = [];
     for (var j = 0; j < this.pegs.length; j++) {
@@ -306,6 +310,7 @@
   // Select the gravity direction from a board point (finger/mouse press).
   // Gravity falls toward the touch point. Only while gravity mode is active.
   PEGEngine.prototype.setGravityFrom = function (point) {
+    if (!this.opts.enableGreenPeg) return false;
     if (!this.gravityMode || !this.gravityPeg || !point) return false;
     var gp = this.gravityPeg;
     var dx = point.x - gp.x;
@@ -335,6 +340,7 @@
   // peg can never fall off the bottom, so it exits a top/side edge instead
   // and the mode ends there with a distinct reason ('edgeExit').
   PEGEngine.prototype._updateGravityPeg = function (dt) {
+    if (!this.opts.enableGreenPeg) return;
     var gp = this.gravityPeg;
     if (!gp) return;
     var angle = this.gravityMode ? this.gravityAngle : Math.PI / 2;
@@ -395,7 +401,8 @@
     power01 = clamp(power01 == null ? 0.6 : power01, 0, 1);
     this.ballsLeft -= 1;
     this.shotsFired += 1;
-    this.goldenShot = (this.shotsFired % opts.goldenInterval === 0);
+    // The golden ball is hidden behind a feature flag and disabled by default.
+    this.goldenShot = opts.enableGoldenBall && (this.shotsFired % opts.goldenInterval === 0);
     var speed = opts.minSpeed + power01 * (opts.maxSpeed - opts.minSpeed);
     this.ball = {
       x: LAUNCHER.x + Math.cos(angle) * 20,
@@ -498,8 +505,9 @@
     var opts = this.opts;
     if (!ball) return;
     // While gravity mode is active, the ball falls along the selected
-    // gravity vector instead of straight down.
-    var angle = this.gravityMode ? this.gravityAngle : Math.PI / 2;
+    // gravity vector instead of straight down. (Gravity mode cannot be
+    // active when the green peg feature is disabled.)
+    var angle = (this.gravityMode && this.opts.enableGreenPeg) ? this.gravityAngle : Math.PI / 2;
     var gx = Math.cos(angle) * opts.gravity;
     var gy = Math.sin(angle) * opts.gravity;
     var sub = 3;
@@ -590,7 +598,7 @@
 
   PEGEngine.prototype._hitPeg = function (peg) {
     peg.hit = true;
-    if (peg.green) {
+    if (peg.green && this.opts.enableGreenPeg) {
       // The green peg turns into an airborne "gravity peg": it falls under the
       // selected gravity direction (default: straight down) until it leaves
       // the screen. Exactly one green peg stays on the board at all times.
@@ -614,7 +622,7 @@
     this.shotPegs += 1;
     var mult = Math.min(this.shotPegs, this.opts.comboCap);
     var base = peg.orange ? this.opts.orangeScore : this.opts.blueScore;
-    var golden = this.ball ? !!this.ball.golden : false;
+    var golden = this.opts.enableGoldenBall && this.ball ? !!this.ball.golden : false;
     var pts = base * mult * (golden ? this.opts.goldenMult : 1);
     this.points += pts;
     this.emit({
@@ -673,12 +681,14 @@
       pegsLeft: this.pegsLeft(),
       shotPegs: this.shotPegs,
       shotsFired: this.shotsFired,
-      goldenNext: (this.shotsFired + 1) % this.opts.goldenInterval === 0,
-      goldenShot: this.goldenShot,
+      goldenNext: this.opts.enableGoldenBall && (this.shotsFired + 1) % this.opts.goldenInterval === 0,
+      goldenShot: this.opts.enableGoldenBall && this.goldenShot,
       flash: this.flash,
       gravityMode: this.gravityMode,
       gravityPeg: this.gravityPeg,
-      gravityAngle: this.gravityAngle
+      gravityAngle: this.gravityAngle,
+      goldenBall: this.opts.enableGoldenBall,
+      greenPeg: this.opts.enableGreenPeg
     };
   };
 

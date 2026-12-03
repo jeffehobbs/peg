@@ -314,7 +314,7 @@ function celebrateStepper(e, maxSteps, dt) {
     }
   }
   // 8a. shot 5 is golden, shots 1-4 are not
-  var e = new E({ seed: 7, gravity: 1300, basketSpeed: 0, baseBalls: 30 });
+  var e = new E({ seed: 7, gravity: 1300, basketSpeed: 0, baseBalls: 30, enableGoldenBall: true });
   var flags = [];
   for (var shot = 1; shot <= 5; shot++) {
     var target = e.pegs.find(function (p) { return p.orange && !p.hit; });
@@ -328,7 +328,7 @@ function celebrateStepper(e, maxSteps, dt) {
   check('shot 5 is golden', flags[4] === true, JSON.stringify(flags));
 
   // 8b. the 5th shot's launch event, live ball and goldenNext flag agree
-  var e2 = new E({ seed: 7, gravity: 1300, basketSpeed: 0, baseBalls: 30 });
+  var e2 = new E({ seed: 7, gravity: 1300, basketSpeed: 0, baseBalls: 30, enableGoldenBall: true });
   for (var s = 1; s <= 4; s++) {
     var t = e2.pegs.find(function (p) { return p.orange && !p.hit; });
     e2.fire(Math.atan2(t.y - 64, t.x - 240), 1.0);
@@ -346,7 +346,7 @@ function celebrateStepper(e, maxSteps, dt) {
 
   // 8c. golden ball scores exactly 2x for peg hits (controlled ball)
   function controlledPoints(golden) {
-    var e3 = new E({ seed: 1, gravity: 0, basketSpeed: 0 });
+    var e3 = new E({ seed: 1, gravity: 0, basketSpeed: 0, enableGoldenBall: true });
     e3.fire(Math.PI / 2, 0.9);
     e3.consumeEvents();
     var peg = e3.pegs.find(function (p) { return !p.hit; });
@@ -366,7 +366,7 @@ function celebrateStepper(e, maxSteps, dt) {
     'normal ' + normalPts + ' golden ' + goldenPts);
 
   // 8d. getView exposes golden state, and shots reset on fresh level
-  var e4 = new E({ seed: 5, gravity: 0, basketSpeed: 0 });
+  var e4 = new E({ seed: 5, gravity: 0, basketSpeed: 0, enableGoldenBall: true });
   var v = e4.getView();
   check('getView exposes shotsFired', v.shotsFired === 0, 'got ' + v.shotsFired);
   check('getView exposes goldenNext', typeof v.goldenNext === 'boolean', 'got ' + v.goldenNext);
@@ -378,7 +378,7 @@ function celebrateStepper(e, maxSteps, dt) {
 // ---- 9. green peg + gravity mode ----
 (function () {
   // 9a. exactly one green peg per level, and it is not orange
-  var e = new E({ seed: 5, gravity: 0, basketSpeed: 0 });
+  var e = new E({ seed: 5, gravity: 0, basketSpeed: 0, enableGreenPeg: true });
   var greens = e.pegs.filter(function (p) { return p.green; });
   check('exactly one green peg per level', greens.length === 1, 'got ' + greens.length);
   check('green peg is not orange', !greens[0].orange);
@@ -386,7 +386,7 @@ function celebrateStepper(e, maxSteps, dt) {
 
   // 9b. hitting the green peg spawns the airborne peg, activates gravity mode
   // and emits gravityStart (controlled ball: drop straight onto the peg)
-  var e2 = new E({ seed: 5, gravity: 0, basketSpeed: 0 });
+  var e2 = new E({ seed: 5, gravity: 0, basketSpeed: 0, enableGreenPeg: true });
   var gp2 = e2.pegs.find(function (p) { return p.green; });
   e2.fire(Math.PI / 2, 0.9);
   e2.consumeEvents();
@@ -410,7 +410,7 @@ function celebrateStepper(e, maxSteps, dt) {
   check('green peg hit is marked', gp2.hit === true);
 
   // 9c. setGravityFrom aims at the touch point (> 4px away)
-  var e3 = new E({ seed: 1, gravity: 0, basketSpeed: 0 });
+  var e3 = new E({ seed: 1, gravity: 0, basketSpeed: 0, enableGreenPeg: true });
   e3.gravityMode = true;
   e3.gravityPeg = { x: 240, y: 300, r: 8, vx: 0, vy: 0, trail: [], green: true };
   var ok = e3.setGravityFrom({ x: 250, y: 320 });
@@ -424,12 +424,12 @@ function celebrateStepper(e, maxSteps, dt) {
     e3.setGravityFrom({ x: 241, y: 300 }) === false && Math.abs(e3.gravityAngle - Math.atan2(20, 10)) < 0.001);
 
   // 9e. nothing happens without gravity mode
-  var e4 = new E({ seed: 1, gravity: 0, basketSpeed: 0 });
+  var e4 = new E({ seed: 1, gravity: 0, basketSpeed: 0, enableGreenPeg: true });
   check('setGravityFrom outside mode returns false',
     e4.setGravityFrom({ x: 100, y: 100 }) === false);
 
   // 9f. the airborne peg falls along the selected gravity vector
-  var e5 = new E({ seed: 1, gravity: 500, basketSpeed: 0 });
+  var e5 = new E({ seed: 1, gravity: 500, basketSpeed: 0, enableGreenPeg: true });
   e5.gravityMode = true;
   e5.gravityPeg = { x: 240, y: 300, r: 8, vx: 0, vy: 0, trail: [], green: true };
   e5.setGravityFrom({ x: 240, y: 100 });  // gravity pulled up toward (240, 100)
@@ -440,7 +440,7 @@ function celebrateStepper(e, maxSteps, dt) {
     e5.gravityPeg ? e5.gravityPeg.y.toFixed(1) : 'left the screen');
 
   // 9g. gravity mode ends when the peg falls off the bottom of the screen
-  var e6 = new E({ seed: 1, gravity: 1300, basketSpeed: 0 });
+  var e6 = new E({ seed: 1, gravity: 1300, basketSpeed: 0, enableGreenPeg: true });
   e6.gravityMode = true;
   e6.gravityPeg = { x: 240, y: 650, r: 8, vx: 0, vy: 0, trail: [], green: true };
   e6.gravityAngle = Math.PI / 2;  // straight down
@@ -463,7 +463,7 @@ function celebrateStepper(e, maxSteps, dt) {
 
   // 9g2. non-downward (side/up) vector: the peg can never fall off the
   // bottom, so an edge exit ends the mode with the distinct 'edgeExit' reason
-  var e6b = new E({ seed: 1, gravity: 1300, basketSpeed: 0 });
+  var e6b = new E({ seed: 1, gravity: 1300, basketSpeed: 0, enableGreenPeg: true });
   e6b.gravityMode = true;
   e6b.gravityPeg = { x: 240, y: 170, r: 8, vx: 0, vy: -100, trail: [], green: true };
   e6b.gravityAngle = -Math.PI / 2;  // straight up: exits the top, never the bottom
@@ -483,7 +483,7 @@ function celebrateStepper(e, maxSteps, dt) {
   check('top exit discards the peg', e6b.gravityPeg === null);
   check('top exit reverts the angle', Math.abs(e6b.gravityAngle - Math.PI / 2) < 0.001);
 
-  var e6c = new E({ seed: 1, gravity: 1300, basketSpeed: 0 });
+  var e6c = new E({ seed: 1, gravity: 1300, basketSpeed: 0, enableGreenPeg: true });
   e6c.gravityMode = true;
   e6c.gravityPeg = { x: 420, y: 300, r: 8, vx: 150, vy: 0, trail: [], green: true };
   e6c.gravityAngle = 0;  // straight right: exits the right edge
@@ -504,7 +504,7 @@ function celebrateStepper(e, maxSteps, dt) {
 
   // 9g3. a down-right vector that exits the bottom still reports fallenOff
   // even when the peg is also moving sideways (bottom exit wins)
-  var e6d = new E({ seed: 1, gravity: 1300, basketSpeed: 0 });
+  var e6d = new E({ seed: 1, gravity: 1300, basketSpeed: 0, enableGreenPeg: true });
   e6d.gravityMode = true;
   e6d.gravityPeg = { x: 100, y: 700, r: 8, vx: 250, vy: 0, trail: [], green: true };
   e6d.gravityAngle = 1.2;  // down-right, but bottom edge is hit first
@@ -522,7 +522,7 @@ function celebrateStepper(e, maxSteps, dt) {
   check('bottom exit wins over side exit: fallenOff', diagReason === 'fallenOff', String(diagReason));
 
   // 9h. reset() clears gravity state and assigns a fresh green peg
-  var e7 = new E({ seed: 1, gravity: 0, basketSpeed: 0 });
+  var e7 = new E({ seed: 1, gravity: 0, basketSpeed: 0, enableGreenPeg: true });
   e7.gravityMode = true;
   e7.gravityPeg = { x: 100, y: 100, r: 8, vx: 0, vy: 0, trail: [], green: true };
   e7.reset(2, { keepLevelStart: false });
@@ -533,7 +533,7 @@ function celebrateStepper(e, maxSteps, dt) {
   check('reset assigns a fresh green peg', greens7.length === 1, 'got ' + greens7.length);
 
   // 9i. exactly one green peg on the board at all times after a hit
-  var e8 = new E({ seed: 5, gravity: 0, basketSpeed: 0 });
+  var e8 = new E({ seed: 5, gravity: 0, basketSpeed: 0, enableGreenPeg: true });
   var gp8 = e8.pegs.find(function (p) { return p.green; });
   e8.fire(Math.PI / 2, 0.9);
   e8.consumeEvents();
@@ -549,7 +549,7 @@ function celebrateStepper(e, maxSteps, dt) {
     unhitGreens.length === 1, 'got ' + unhitGreens.length);
 
   // 9j. gravity mode steers the ball during flight
-  var e9 = new E({ seed: 1, gravity: 1300, basketSpeed: 0 });
+  var e9 = new E({ seed: 1, gravity: 1300, basketSpeed: 0, enableGreenPeg: true });
   e9.gravityMode = true;
   e9.gravityPeg = { x: 240, y: 400, r: 8, vx: 0, vy: 0, trail: [], green: true };
   e9.setGravityFrom({ x: 240, y: 100 });  // gravity pulled up
@@ -558,6 +558,71 @@ function celebrateStepper(e, maxSteps, dt) {
   for (var m = 0; m < 18; m++) e9.update(1 / 60);
   check('gravity mode changes ball physics', e9.ball == null || e9.ball.vy < vyLaunch,
     e9.ball ? 'vy ' + e9.ball.vy.toFixed(1) + ' launch ' + vyLaunch.toFixed(1) : 'ball gone');
+})();
+
+// ---- 10. feature flags: golden ball and green peg are disabled by default ----
+(function () {
+  // 10a. fresh engine: no green pegs, no golden state, gravity inert
+  var e = new E({ seed: 7, gravity: 0, basketSpeed: 0 });
+  var v = e.getView();
+  var greens = e.pegs.filter(function (p) { return p.green; });
+  check('default: no green pegs on the board', greens.length === 0, 'got ' + greens.length);
+  check('default: getView greenPeg flag is false', v.greenPeg === false, 'got ' + v.greenPeg);
+  check('default: getView goldenBall flag is false', v.goldenBall === false, 'got ' + v.goldenBall);
+  check('default: getView reports no next golden shot', v.goldenNext === false, 'got ' + v.goldenNext);
+  check('default: getView goldenShot flag is false', v.goldenShot === false, 'got ' + v.goldenShot);
+  check('default: setGravityFrom returns false', e.setGravityFrom({ x: 240, y: 100 }) === false,
+    'returned ' + e.setGravityFrom({ x: 240, y: 100 }));
+  check('default: gravity state inert', e.gravityMode === false && e.gravityPeg === null,
+    'mode ' + e.gravityMode + ' peg ' + e.gravityPeg);
+
+  // 10b. five shots: nothing is ever golden (including the interval shot)
+  var e2 = new E({ seed: 7, gravity: 1300, basketSpeed: 0, baseBalls: 30 });
+  function idle(engine) {
+    var steps = 0;
+    while (steps < 30000 && engine.state !== 'ready' && engine.state !== 'over' && engine.state !== 'complete' && engine.state !== 'celebrate') {
+      engine.update(1 / 120);
+      steps++;
+    }
+  }
+  var everGolden = false;
+  for (var shot = 1; shot <= 5; shot++) {
+    var target = e2.pegs.find(function (p) { return p.orange && !p.hit; });
+    e2.fire(Math.atan2(target.y - 64, target.x - 240), 1.0);
+    var launch = e2.consumeEvents().find(function (ev) { return ev.type === 'launch'; });
+    var ballGolden = !!(e2.ball && e2.ball.golden);
+    if (!!(launch && launch.golden) || ballGolden) everGolden = true;
+    idle(e2);
+  }
+  check('default: no shot is ever golden (incl. shot 5)', everGolden === false, 'golden flags: ' + everGolden);
+  check('default: goldenNext stays false after shots', e2.getView().goldenNext === false,
+    'got ' + e2.getView().goldenNext);
+  check('default: shots still fire normally', e2.getView().shotsFired === 5,
+    'shotsFired ' + e2.getView().shotsFired);
+
+  // 10c. gravity mode never activates through a real shot
+  var e3 = new E({ seed: 7, gravity: 1300, basketSpeed: 0, baseBalls: 20 });
+  var target3 = e3.pegs.find(function (p) { return !p.orange && !p.hit; });
+  e3.fire(Math.atan2(target3.y - 64, target3.x - 240), 1.0);
+  e3.consumeEvents();
+  var sawGravityEvent = false;
+  var sawGoldenEvent = false;
+  var steps = 0;
+  while (steps < 30000 && e3.state !== 'ready' && e3.state !== 'over' && e3.state !== 'complete' && e3.state !== 'celebrate') {
+    e3.update(1 / 120);
+    e3.consumeEvents().forEach(function (ev) {
+      if (ev.type === 'gravityStart' || ev.type === 'gravityEnd') sawGravityEvent = true;
+      if (ev.type === 'launch' && ev.golden) sawGoldenEvent = true;
+    });
+    steps++;
+  }
+  check('default: no gravity events during a real shot', sawGravityEvent === false, 'saw gravity events');
+  check('default: no golden launch event during the shot', sawGoldenEvent === false, 'saw golden event');
+  check('default: no green pegs remain after the shot',
+    e3.pegs.filter(function (p) { return p.green; }).length === 0,
+    'greens ' + e3.pegs.filter(function (p) { return p.green; }).length);
+  check('default: gravity state inert after the shot', e3.gravityMode === false && e3.gravityPeg === null,
+    'mode ' + e3.gravityMode + ' peg ' + e3.gravityPeg);
 })();
 
 console.log('\n' + passes.length + ' passed, ' + failures.length + ' failed');

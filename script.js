@@ -10,7 +10,18 @@
   var ctx = canvas.getContext('2d');
   var stage = document.getElementById('stage');
 
-  var engine = new PEGEngine({ seed: (Date.now() % 100000) + 1 });
+  // Feature flags — both features are hidden and disabled by default.
+  // Flip a flag to true to re-enable the feature.
+  var FEATURES = {
+    goldenBall: false,
+    greenPeg: false
+  };
+
+  var engine = new PEGEngine({
+    seed: (Date.now() % 100000) + 1,
+    enableGoldenBall: FEATURES.goldenBall,
+    enableGreenPeg: FEATURES.greenPeg
+  });
   var audio = new PEGAudio();
 
   var lastFrameTime = performance.now();
@@ -403,7 +414,7 @@
       var ev = evs[i];
       switch (ev.type) {
         case 'launch':
-          if (ev.golden) {
+          if (FEATURES.goldenBall && ev.golden) {
             audio.play('golden');
             vibrate([40, 40, 40, 40, 90]);
             var glx = engine.getView().launcher.x;
@@ -590,15 +601,16 @@
       if (p.hit) continue;
       var pulse = 1 + 0.09 * Math.sin(time * 0.004 + p.glint);
       var r = p.r * pulse;
+      var green = p.green && FEATURES.greenPeg;
       ctx.save();
-      ctx.shadowColor = p.orange ? '#FF8A1A' : (p.green ? '#2BFF6B' : '#38BFFF');
-      ctx.shadowBlur = p.orange ? 16 * pulse : (p.green ? 18 * pulse : 10);
+      ctx.shadowColor = p.orange ? '#FF8A1A' : (green ? '#2BFF6B' : '#38BFFF');
+      ctx.shadowBlur = p.orange ? 16 * pulse : (green ? 18 * pulse : 10);
       var g = ctx.createRadialGradient(p.x - r * 0.3, p.y - r * 0.3, r * 0.15, p.x, p.y, r);
       if (p.orange) {
         g.addColorStop(0, '#FFF3D0');
         g.addColorStop(0.45, '#FFB13D');
         g.addColorStop(1, '#E5630B');
-      } else if (p.green) {
+      } else if (green) {
         g.addColorStop(0, '#EAFFEE');
         g.addColorStop(0.45, '#2BFF6B');
         g.addColorStop(1, '#0B7A2E');
@@ -619,6 +631,7 @@
   // selected gravity direction, leaving a short trail and a dashed arrow
   // showing the current gravity vector while gravity mode is active.
   function drawGravityPeg(time) {
+    if (!FEATURES.greenPeg) return;
     var gp = engine.gravityPeg;
     if (!gp) return;
     var angle = engine.gravityMode ? engine.gravityAngle : Math.PI / 2;
@@ -679,6 +692,7 @@
 
   // Pulsing hint banner while gravity mode is active.
   function drawGravityBanner(time) {
+    if (!FEATURES.greenPeg) return;
     if (!engine.gravityMode) return;
     var pulse = 0.7 + 0.3 * Math.sin(time * 0.006);
     ctx.save();
@@ -824,7 +838,7 @@
 
   function drawBall(ball, readyGlow) {
     ctx.save();
-    var golden = ball ? !!ball.golden : (engine.getView().goldenNext === true);
+    var golden = FEATURES.goldenBall && (ball ? !!ball.golden : (engine.getView().goldenNext === true));
     var mid = golden ? '#FFB300' : '#FFE45C';
     var edge = golden ? '#FF8A00' : '#C78A1A';
     var glow = golden ? '#FFD24D' : (readyGlow ? '#4DFFA6' : '#FFE45C');
